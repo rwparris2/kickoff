@@ -1,0 +1,214 @@
+<script setup lang="ts">
+import { ref, computed } from 'vue'
+import type { Task, Scope } from '@/types'
+import TaskItem from './TaskItem.vue'
+
+const props = defineProps<{
+  scope: Scope
+  tasks: Task[]
+  allTasks: Task[]
+  isArrowSource: boolean
+}>()
+
+const emit = defineEmits<{
+  rename: [scopeId: string, name: string]
+  toggleRisk: [scopeId: string]
+  delete: [scopeId: string]
+  dropTask: [taskId: string, scopeId: string]
+  updateText: [taskId: string, text: string]
+  deleteTask: [taskId: string]
+  dragstartTask: [taskId: string]
+  nestTask: [taskId: string, parentId: string | null]
+  arrowStart: [scopeId: string]
+  arrowEnd: [scopeId: string]
+  reorderTask: [draggedTaskId: string, targetTaskId: string, position: 'before' | 'after']
+}>()
+
+const dragOver = ref(false)
+const nameEditing = ref(false)
+
+function onDragOver(e: DragEvent) {
+  e.preventDefault()
+  e.dataTransfer!.dropEffect = 'move'
+  dragOver.value = true
+}
+
+function onDragLeave() {
+  dragOver.value = false
+}
+
+function onDrop(e: DragEvent) {
+  e.preventDefault()
+  dragOver.value = false
+  const taskId = e.dataTransfer!.getData('text/plain')
+  if (taskId) {
+    emit('dropTask', taskId, props.scope.id)
+  }
+}
+
+function onNameBlur(e: Event) {
+  nameEditing.value = false
+  const name = (e.target as HTMLElement).textContent?.trim() || ''
+  emit('rename', props.scope.id, name)
+}
+
+function onNameKeydown(e: KeyboardEvent) {
+  if (e.key === 'Enter') {
+    e.preventDefault()
+    ;(e.target as HTMLElement).blur()
+  }
+}
+
+function getChildren(taskId: string): Task[] {
+  return props.allTasks.filter(t => t.parentId === taskId)
+}
+
+const displayName = computed(() => props.scope.name || '—')
+</script>
+
+<template>
+  <div
+    class="scope-box"
+    :class="{
+      'drag-over': dragOver,
+      'risky': scope.risky,
+      'arrow-source': isArrowSource,
+    }"
+    :data-scope-id="scope.id"
+    @dragover="onDragOver"
+    @dragleave="onDragLeave"
+    @drop="onDrop"
+    @click.self="emit('arrowEnd', scope.id)"
+  >
+    <div class="scope-header">
+      <span
+        class="scope-name"
+        contenteditable="true"
+        @focus="nameEditing = true"
+        @blur="onNameBlur"
+        @keydown="onNameKeydown"
+        v-text="displayName"
+      />
+      <div class="scope-actions">
+        <button
+          class="risk-btn"
+          :class="{ active: scope.risky }"
+          @click="emit('toggleRisk', scope.id)"
+          title="Toggle risk flag"
+        >⚠</button>
+        <button
+          class="arrow-btn"
+          :class="{ active: isArrowSource }"
+          @click="emit('arrowStart', scope.id)"
+          title="Draw dependency arrow from this scope"
+        >→</button>
+        <button
+          class="delete-btn"
+          @click="emit('delete', scope.id)"
+          title="Delete scope"
+        >×</button>
+      </div>
+    </div>
+    <div class="scope-tasks">
+      <TaskItem
+        v-for="task in tasks"
+        :key="task.id"
+        :task="task"
+        :children="getChildren(task.id)"
+        :all-tasks="allTasks"
+        @update-text="(id, text) => emit('updateText', id, text)"
+        @delete="(id) => emit('deleteTask', id)"
+        @dragstart="(id) => emit('dragstartTask', id)"
+        @nest="(id, pid) => emit('nestTask', id, pid)"
+        @reorder="(did, tid, pos) => emit('reorderTask', did, tid, pos)"
+      />
+      <div v-if="tasks.length === 0" class="scope-empty">
+        Drop tasks here
+      </div>
+    </div>
+  </div>
+</template>
+
+<style scoped>
+.scope-box {
+  background: #fff;
+  border: 2px solid #e0e0e0;
+  border-radius: 6px;
+  padding: 10px;
+  min-height: 120px;
+  display: flex;
+  flex-direction: column;
+  transition: border-color 0.15s, box-shadow 0.15s;
+  position: relative;
+}
+.scope-box.drag-over {
+  border-color: #4a90d9;
+  background: #f0f4ff;
+}
+.scope-box.risky {
+  border-color: #e44;
+  box-shadow: 0 0 0 2px rgba(228, 68, 68, 0.15);
+}
+.scope-box.arrow-source {
+  border-color: #f0a030;
+  box-shadow: 0 0 0 2px rgba(240, 160, 48, 0.2);
+}
+.scope-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+  gap: 4px;
+}
+.scope-name {
+  font-weight: 600;
+  font-size: 14px;
+  color: #333;
+  outline: none;
+  padding: 1px 4px;
+  border-radius: 3px;
+  min-width: 30px;
+  flex: 1;
+}
+.scope-name:focus {
+  background: #f0f4ff;
+}
+.scope-actions {
+  display: flex;
+  gap: 2px;
+  flex-shrink: 0;
+}
+.scope-actions button {
+  border: none;
+  background: none;
+  cursor: pointer;
+  font-size: 14px;
+  padding: 2px 4px;
+  border-radius: 3px;
+  color: #bbb;
+}
+.scope-actions button:hover {
+  background: #f0f0f0;
+  color: #666;
+}
+.risk-btn.active {
+  color: #e44 !important;
+}
+.arrow-btn.active {
+  color: #f0a030 !important;
+  background: #fef5e0 !important;
+}
+.delete-btn:hover {
+  color: #e44 !important;
+}
+.scope-tasks {
+  flex: 1;
+}
+.scope-empty {
+  color: #bbb;
+  font-size: 12px;
+  text-align: center;
+  padding: 16px 0;
+  font-style: italic;
+}
+</style>

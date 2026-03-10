@@ -10,38 +10,42 @@ constraints:
   - localStorage for auto-backup persistence
   - Deployable for free or extremely cheap (static hosting — Vercel, Netlify, or GitHub Pages)
   - No progress tracking — purely a planning tool
-  - Maximum 10 groups (scopes) per board
+  - Exactly 10 scope dropzones visible on board load (no dynamic creation)
   - No authentication required
 
 acceptance_criteria:
+  - Board initializes with exactly 10 empty scope dropzones visible immediately
   - Users can rapidly type tasks into a "Dump" column with no organization required
-  - Tasks support nesting (subtasks) within any group including the dump
-  - Users can drag tasks from the dump into up to 10 unnamed group boxes
-  - Groups can be named at any point by the user
-  - A risk flag can be toggled on any group (visual red marker)
+  - Users can add tasks directly inside any scope dropzone (inline task entry per scope)
+  - Tasks support nesting (subtasks) — any task can contain child tasks, in dump or scopes
+  - Nested items display indented under their parent with collapse/expand toggle
+  - Users can drag tasks from the dump into any of the 10 scope dropzones
+  - Scope dropzones can be named at any point by the user
+  - A risk flag can be toggled on any scope (visual red marker)
   - Visual dependency arrows can be drawn between scope boxes on the canvas
   - Multiple users can simultaneously edit the same board in real-time via y-webrtc
-  - A shareable URL with auto-generated room ID in the hash enables collaboration
+  - A shareable URL with auto-generated room ID enables collaboration
   - Board state auto-saves to localStorage so refreshing doesn't lose work
-  - A LEFTOVERS bucket exists for ungrouped tasks that don't fit any scope
+  - Users can re-order tasks within the dump column and within scope boxes via drag-and-drop
+  - All connected users' mouse cursors are visible in real-time on the board
   - The app deploys as a static site with zero server infrastructure
 
 ontology_schema:
   name: KickoffBoard
-  description: Domain model for a Shape Up kick-off planning board
+  description: Domain model for a Shape Up kick-off planning board with 10 fixed dropzones
   fields:
     - name: board
       type: object
       description: Root board containing all state for a kick-off session
     - name: roomId
       type: string
-      description: Auto-generated unique room identifier used in URL hash for collaboration
+      description: Auto-generated unique room identifier used in URL for collaboration
     - name: tasks
       type: array
       description: Flat list of all tasks created during the dump phase
     - name: task
       type: object
-      description: A single work item with id, text, and optional parentId for nesting
+      description: A single work item with id, text, parentId for nesting, and children array
     - name: taskId
       type: string
       description: Unique identifier for a task
@@ -49,26 +53,32 @@ ontology_schema:
       type: string
       description: The text content of a task
     - name: taskParentId
-      type: string
-      description: Optional parent task ID for nesting (null if top-level)
+      type: string|null
+      description: Parent task ID for nesting (null if top-level)
+    - name: taskChildren
+      type: array
+      description: Ordered list of child task IDs (subtasks nested under this task)
+    - name: taskCollapsed
+      type: boolean
+      description: Whether this task's children are visually collapsed
     - name: scopes
       type: array
-      description: Up to 10 named groups that tasks are organized into
+      description: Exactly 10 named scope dropzones that tasks are organized into
     - name: scope
       type: object
-      description: A named group of related tasks (a scope)
+      description: A dropzone for grouping related tasks (a scope)
     - name: scopeId
       type: string
-      description: Unique identifier for a scope
+      description: Unique identifier for a scope (0-9, fixed at board creation)
     - name: scopeName
       type: string
-      description: User-assigned name for the scope (can be set at any time)
+      description: User-assigned name for the scope (empty string by default)
     - name: scopeRisky
       type: boolean
       description: Flag indicating the scope contains unknowns or risks
     - name: scopeTaskIds
       type: array
-      description: Ordered list of task IDs assigned to this scope
+      description: Ordered list of top-level task IDs assigned to this scope
     - name: dependencies
       type: array
       description: Directed edges between scopes representing sequencing
@@ -93,10 +103,10 @@ evaluation_principles:
     description: Drag-and-drop from dump to scopes is smooth, intuitive, and works on desktop browsers
     weight: 0.20
   - name: visual_clarity
-    description: Board layout matches the Singer wireframe — dump column left, scope grid right, arrows visible
+    description: Board layout — dump column left, 10 scope dropzones in grid right, arrows visible
     weight: 0.15
-  - name: simplicity
-    description: No unnecessary features, no UI library bloat, plain CSS, minimal dependencies
+  - name: nesting_usability
+    description: Creating, viewing, and collapsing nested subtasks feels natural and non-disruptive
     weight: 0.10
   - name: zero_ops
     description: Deploys as a static site with no server, no database, no ongoing costs
@@ -114,7 +124,7 @@ exit_conditions:
     criteria: "npm run build produces a dist/ folder that serves correctly on a static host"
 
 metadata:
-  version: 1.0.0
-  created: "2026-03-09T21:45:00-04:00"
-  ambiguity_score: 0.12
-  source: ouroboros-interview-plugin-fallback
+  version: 2.0.0
+  created: "2026-03-10T08:11:00-04:00"
+  ambiguity_score: 0.10
+  source: ouroboros-seed-refinement

@@ -4,7 +4,16 @@
       "Bash(which uvx:*)",
       "WebFetch(domain:www.ryansinger.co)",
       "Bash(git checkout:*)",
-      "mcp__plugin_ouroboros_ouroboros__ouroboros_execute_seed"
+      "mcp__plugin_ouroboros_ouroboros__ouroboros_execute_seed",
+      "Bash(npm install:*)",
+      "Bash(npx vue-tsc:*)",
+      "mcp__plugin_ouroboros_ouroboros__ouroboros_evaluate",
+      "Bash(npx eslint:*)",
+      "Bash(npx vitest:*)",
+      "Bash(npm run:*)",
+      "Bash(npm test:*)",
+      "mcp__plugin_ouroboros_ouroboros__ouroboros_evolve_step",
+      "mcp__plugin_ouroboros_ouroboros__ouroboros_interview"
     ]
   }
 }

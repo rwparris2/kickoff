@@ -1,0 +1,166 @@
+<script setup lang="ts">
+import { ref } from 'vue'
+import type { Task } from '@/types'
+
+const props = defineProps<{
+  task: Task
+  children: Task[]
+  allTasks: Task[]
+  depth?: number
+}>()
+
+const emit = defineEmits<{
+  updateText: [taskId: string, text: string]
+  delete: [taskId: string]
+  dragstart: [taskId: string]
+  nest: [taskId: string, parentId: string | null]
+  reorder: [draggedTaskId: string, targetTaskId: string, position: 'before' | 'after']
+}>()
+
+const dropIndicator = ref<'before' | 'after' | null>(null)
+
+function onBlur(e: Event) {
+  const text = (e.target as HTMLElement).textContent?.trim() || ''
+  if (text !== props.task.text) {
+    emit('updateText', props.task.id, text)
+  }
+}
+
+function onKeydown(e: KeyboardEvent) {
+  if (e.key === 'Enter') {
+    e.preventDefault()
+    ;(e.target as HTMLElement).blur()
+  }
+}
+
+function onDragStart(e: DragEvent) {
+  e.dataTransfer!.setData('text/plain', props.task.id)
+  e.dataTransfer!.effectAllowed = 'move'
+  emit('dragstart', props.task.id)
+}
+
+function onDragOver(e: DragEvent) {
+  e.preventDefault()
+  e.stopPropagation()
+  e.dataTransfer!.dropEffect = 'move'
+  const rect = (e.currentTarget as HTMLElement).getBoundingClientRect()
+  const midY = rect.top + rect.height / 2
+  dropIndicator.value = e.clientY < midY ? 'before' : 'after'
+}
+
+function onDragLeave() {
+  dropIndicator.value = null
+}
+
+function onDrop(e: DragEvent) {
+  e.preventDefault()
+  e.stopPropagation()
+  const taskId = e.dataTransfer!.getData('text/plain')
+  if (taskId && taskId !== props.task.id && dropIndicator.value) {
+    emit('reorder', taskId, props.task.id, dropIndicator.value)
+  }
+  dropIndicator.value = null
+}
+
+function getChildren(taskId: string): Task[] {
+  return props.allTasks.filter(t => t.parentId === taskId)
+}
+</script>
+
+<template>
+  <div
+    class="task-item"
+    :class="{
+      'drop-before': dropIndicator === 'before',
+      'drop-after': dropIndicator === 'after',
+    }"
+    :style="{ paddingLeft: (depth || 0) * 16 + 'px' }"
+    draggable="true"
+    @dragstart.stop="onDragStart"
+    @dragover="onDragOver"
+    @dragleave="onDragLeave"
+    @drop="onDrop"
+  >
+    <div class="task-row">
+      <span class="drag-handle">⠿</span>
+      <span
+        class="task-text"
+        contenteditable="true"
+        @blur="onBlur"
+        @keydown="onKeydown"
+        v-text="task.text"
+      />
+      <button class="task-delete" @click="emit('delete', task.id)" title="Delete">×</button>
+    </div>
+    <TaskItem
+      v-for="child in children"
+      :key="child.id"
+      :task="child"
+      :children="getChildren(child.id)"
+      :all-tasks="allTasks"
+      :depth="(depth || 0) + 1"
+      @update-text="(id, text) => emit('updateText', id, text)"
+      @delete="(id) => emit('delete', id)"
+      @dragstart="(id) => emit('dragstart', id)"
+      @nest="(id, pid) => emit('nest', id, pid)"
+      @reorder="(did, tid, pos) => emit('reorder', did, tid, pos)"
+    />
+  </div>
+</template>
+
+<style scoped>
+.task-item {
+  user-select: none;
+}
+.task-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 6px;
+  border: 1px solid #ddd;
+  border-radius: 3px;
+  margin-bottom: 3px;
+  background: #fff;
+  cursor: grab;
+}
+.task-row:hover {
+  border-color: #999;
+}
+.drag-handle {
+  color: #bbb;
+  font-size: 12px;
+  cursor: grab;
+  flex-shrink: 0;
+}
+.task-text {
+  flex: 1;
+  outline: none;
+  min-width: 0;
+  font-size: 13px;
+  line-height: 1.4;
+  padding: 1px 2px;
+  border-radius: 2px;
+}
+.task-text:focus {
+  background: #f0f4ff;
+}
+.task-delete {
+  border: none;
+  background: none;
+  color: #ccc;
+  cursor: pointer;
+  font-size: 16px;
+  padding: 0 2px;
+  line-height: 1;
+  flex-shrink: 0;
+}
+.task-delete:hover {
+  color: #e44;
+}
+.task-item.drop-before {
+  border-top: 2px solid #4a90d9;
+}
+.task-item.drop-after {
+  border-bottom: 2px solid #4a90d9;
+}
+</style>
