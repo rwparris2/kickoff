@@ -30,6 +30,7 @@ const {
   deleteScope,
   addDependency,
   removeDependency,
+  seedDemo,
 } = useBoard(roomId)
 
 const { remoteCursors } = useCursors(getProvider)
@@ -115,6 +116,9 @@ function copyShareUrl() {
         <span class="peer-count" :title="peerCount + ' connected'">
           {{ peerCount }} peer{{ peerCount !== 1 ? 's' : '' }}
         </span>
+        <button class="share-btn" @click="seedDemo" title="Load demo data (motorcycle build)">
+          Demo
+        </button>
         <button class="share-btn" @click="copyShareUrl">
           {{ copied ? 'Copied!' : 'Share' }}
         </button>
@@ -174,61 +178,118 @@ function copyShareUrl() {
 </template>
 
 <style>
+/*
+ * Catppuccin Theme — https://github.com/catppuccin/palette
+ * Style guide: https://github.com/catppuccin/catppuccin/blob/main/docs/style-guide.md
+ *
+ * Layering: Base (primary bg) → Mantle/Crust (secondary panes) → Surface 0-2 (depth)
+ * Typography: Text (body) → Subtext 0-1 (labels) → Overlay 1 (subtle)
+ * Semantic: Blue (links/accent) → Red (error) → Green (success) → Yellow (warning)
+ * Cursor: Rosewater
+ * Text on accent bg: Base
+ */
+
+/* Catppuccin Latte (light) */
 :root,
 [data-theme="light"] {
-  --bg-page: #fafafa;
-  --bg-primary: #fff;
-  --bg-secondary: #f8f8f8;
-  --bg-hover: #f0f0f0;
-  --bg-input: #fafafa;
-  --bg-input-focus: #fff;
-  --bg-accent: #f0f4ff;
-  --text-primary: #333;
-  --text-secondary: #666;
-  --text-muted: #888;
-  --text-placeholder: #bbb;
-  --border: #e0e0e0;
-  --border-light: #ddd;
-  --border-input: #ccc;
-  --border-focus: #4a90d9;
-  --accent: #4a90d9;
-  --accent-bg: rgba(74, 144, 217, 0.15);
-  --danger: #e44;
-  --danger-bg: rgba(228, 68, 68, 0.15);
-  --arrow: #f0a030;
-  --arrow-bg: #fef5e0;
-  --badge-bg: #ddd;
-  --badge-text: #666;
-  --shadow-drawer: rgba(0, 0, 0, 0.08);
-  --arrow-remove-bg: #fff;
+  /* Backgrounds — Base > Mantle > Crust layering */
+  --bg-page: #eff1f5;       /* Base — primary background */
+  --bg-primary: #e6e9ef;    /* Mantle — cards, panels, topbar */
+  --bg-secondary: #dce0e8;  /* Crust — secondary panels */
+  --bg-hover: #ccd0da;      /* Surface0 — hover states */
+  --bg-input: #e6e9ef;      /* Mantle */
+  --bg-input-focus: #eff1f5; /* Base */
+  --bg-accent: #dce4f9;     /* Blue tint — selection highlight */
+  /* Typography — Text > Subtext1 > Subtext0 > Overlay */
+  --text-primary: #4c4f69;  /* Text — body copy, headlines */
+  --text-secondary: #5c5f77; /* Subtext1 — sub-headlines, labels */
+  --text-muted: #6c6f85;    /* Subtext0 */
+  --text-placeholder: #8c8fa1; /* Overlay1 — subtle/placeholder text */
+  --text-on-accent: #eff1f5; /* Base — text on colored backgrounds */
+  /* Borders — Surface layers */
+  --border: #bcc0cc;        /* Surface1 */
+  --border-light: #ccd0da;  /* Surface0 */
+  --border-input: #acb0be;  /* Surface2 */
+  --border-focus: #1e66f5;  /* Blue */
+  /* Semantic accent — Blue for links, tags, focus */
+  --accent: #1e66f5;        /* Blue */
+  --accent-bg: rgba(30, 102, 245, 0.12);
+  /* Semantic danger — Red for errors, destructive actions */
+  --danger: #d20f39;        /* Red */
+  --danger-bg: rgba(210, 15, 57, 0.12);
+  /* Dependency arrows — Peach */
+  --arrow: #fe640b;         /* Peach */
+  --arrow-bg: #fce5d4;
+  /* UI elements */
+  --badge-bg: #bcc0cc;      /* Surface1 */
+  --badge-text: #5c5f77;    /* Subtext1 */
+  --shadow-drawer: rgba(76, 79, 105, 0.1);
+  --arrow-remove-bg: #e6e9ef; /* Mantle */
+  --cursor-color: #dc8a78;  /* Rosewater — cursor */
+  /* Extended palette */
+  --green: #40a02b;         /* Green — success */
+  --yellow: #df8e1d;        /* Yellow — warning */
+  --mauve: #8839ef;         /* Mauve */
+  --pink: #ea76cb;          /* Pink */
+  --teal: #179299;          /* Teal */
+  --lavender: #7287fd;      /* Lavender */
+  --rosewater: #dc8a78;     /* Rosewater */
+  --flamingo: #dd7878;      /* Flamingo */
+  --peach: #fe640b;         /* Peach */
+  --sapphire: #209fb5;      /* Sapphire */
+  --sky: #04a5e5;           /* Sky */
+  --maroon: #e64553;        /* Maroon */
 }
 
+/* Catppuccin Frappé (dark) */
 [data-theme="dark"] {
-  --bg-page: #1a1a2e;
-  --bg-primary: #16213e;
-  --bg-secondary: #1a1a2e;
-  --bg-hover: #1f2b47;
-  --bg-input: #1a1a2e;
-  --bg-input-focus: #16213e;
-  --bg-accent: #1a2744;
-  --text-primary: #e0e0e0;
-  --text-secondary: #a0a0b0;
-  --text-muted: #707080;
-  --text-placeholder: #505060;
-  --border: #2a2a4a;
-  --border-light: #2a2a4a;
-  --border-input: #3a3a5a;
-  --border-focus: #4a90d9;
-  --accent: #5a9fea;
-  --accent-bg: rgba(90, 159, 234, 0.15);
-  --danger: #f06060;
-  --danger-bg: rgba(240, 96, 96, 0.15);
-  --arrow: #f0a030;
-  --arrow-bg: #3a2e10;
-  --badge-bg: #2a2a4a;
-  --badge-text: #a0a0b0;
-  --shadow-drawer: rgba(0, 0, 0, 0.3);
-  --arrow-remove-bg: #16213e;
+  /* Backgrounds — Base > Mantle > Crust layering */
+  --bg-page: #303446;       /* Base — primary background */
+  --bg-primary: #292c3c;    /* Mantle — cards, panels, topbar */
+  --bg-secondary: #232634;  /* Crust — secondary panels */
+  --bg-hover: #414559;      /* Surface0 — hover states */
+  --bg-input: #292c3c;      /* Mantle */
+  --bg-input-focus: #303446; /* Base */
+  --bg-accent: #2a3250;     /* Blue tint — selection highlight */
+  /* Typography — Text > Subtext1 > Subtext0 > Overlay */
+  --text-primary: #c6d0f5;  /* Text — body copy, headlines */
+  --text-secondary: #b5bfe2; /* Subtext1 — sub-headlines, labels */
+  --text-muted: #a5adce;    /* Subtext0 */
+  --text-placeholder: #838ba7; /* Overlay1 — subtle/placeholder text */
+  --text-on-accent: #232634; /* Crust — text on colored backgrounds */
+  /* Borders — Surface layers */
+  --border: #51576d;        /* Surface1 */
+  --border-light: #414559;  /* Surface0 */
+  --border-input: #626880;  /* Surface2 */
+  --border-focus: #8caaee;  /* Blue */
+  /* Semantic accent — Blue */
+  --accent: #8caaee;        /* Blue */
+  --accent-bg: rgba(140, 170, 238, 0.15);
+  /* Semantic danger — Red */
+  --danger: #e78284;        /* Red */
+  --danger-bg: rgba(231, 130, 132, 0.15);
+  /* Dependency arrows — Peach */
+  --arrow: #ef9f76;         /* Peach */
+  --arrow-bg: #3d3226;
+  /* UI elements */
+  --badge-bg: #51576d;      /* Surface1 */
+  --badge-text: #b5bfe2;    /* Subtext1 */
+  --shadow-drawer: rgba(35, 38, 52, 0.4);
+  --arrow-remove-bg: #292c3c; /* Mantle */
+  --cursor-color: #f2d5cf;  /* Rosewater — cursor */
+  /* Extended palette */
+  --green: #a6d189;         /* Green — success */
+  --yellow: #e5c890;        /* Yellow — warning */
+  --mauve: #ca9ee6;         /* Mauve */
+  --pink: #f4b8e4;          /* Pink */
+  --teal: #81c8be;          /* Teal */
+  --lavender: #babbf1;      /* Lavender */
+  --rosewater: #f2d5cf;     /* Rosewater */
+  --flamingo: #eebebe;      /* Flamingo */
+  --peach: #ef9f76;         /* Peach */
+  --sapphire: #85c1dc;      /* Sapphire */
+  --sky: #99d1db;           /* Sky */
+  --maroon: #ea999c;        /* Maroon */
 }
 
 * {

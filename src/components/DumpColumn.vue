@@ -20,7 +20,7 @@ const emit = defineEmits<{
 }>()
 
 const newTaskText = ref('')
-const inputRef = ref<HTMLInputElement | null>(null)
+const inputRef = ref<HTMLTextAreaElement | null>(null)
 const dragOver = ref(false)
 
 function submit() {
@@ -29,6 +29,19 @@ function submit() {
   emit('addTask', text)
   newTaskText.value = ''
   inputRef.value?.focus()
+}
+
+function onInputKeydown(e: KeyboardEvent) {
+  if (e.key === 'Enter' && !e.shiftKey) {
+    e.preventDefault()
+    submit()
+  }
+}
+
+function autoResize(e: Event) {
+  const el = e.target as HTMLTextAreaElement
+  el.style.height = 'auto'
+  el.style.height = el.scrollHeight + 'px'
 }
 
 function onDragOver(e: DragEvent) {
@@ -68,12 +81,14 @@ function getChildren(taskId: string, allTasks: Task[]): Task[] {
       <span class="task-count">{{ tasks.length }}</span>
     </div>
     <div class="dump-input-row">
-      <input
+      <textarea
         ref="inputRef"
         v-model="newTaskText"
-        @keydown.enter="submit"
+        @keydown="onInputKeydown"
+        @input="autoResize"
         placeholder="Type a task and hit Enter..."
         class="dump-input"
+        rows="1"
         autofocus
       />
     </div>
@@ -135,10 +150,14 @@ function getChildren(taskId: string, allTasks: Task[]): Task[] {
   border: 1px solid var(--border-input);
   border-radius: 4px;
   font-size: 13px;
+  font-family: inherit;
   outline: none;
   box-sizing: border-box;
   background: var(--bg-primary);
   color: var(--text-primary);
+  resize: none;
+  overflow: hidden;
+  line-height: 1.4;
 }
 .dump-input:focus {
   border-color: var(--border-focus);

@@ -66,12 +66,29 @@ function getChildren(taskId: string): Task[] {
 }
 
 const newTaskText = ref('')
+const scopeInputRef = ref<HTMLTextAreaElement | null>(null)
 
 function onAddTask() {
   const text = newTaskText.value.trim()
   if (!text) return
   emit('addTask', text, props.scope.id)
   newTaskText.value = ''
+  if (scopeInputRef.value) {
+    scopeInputRef.value.style.height = 'auto'
+  }
+}
+
+function onScopeInputKeydown(e: KeyboardEvent) {
+  if (e.key === 'Enter' && !e.shiftKey) {
+    e.preventDefault()
+    onAddTask()
+  }
+}
+
+function autoResize(e: Event) {
+  const el = e.target as HTMLTextAreaElement
+  el.style.height = 'auto'
+  el.style.height = el.scrollHeight + 'px'
 }
 
 const displayName = computed(() => props.scope.name || '—')
@@ -138,11 +155,14 @@ const displayName = computed(() => props.scope.name || '—')
         Drop tasks here
       </div>
       <div class="scope-input-row">
-        <input
+        <textarea
+          ref="scopeInputRef"
           v-model="newTaskText"
-          @keydown.enter="onAddTask"
+          @keydown="onScopeInputKeydown"
+          @input="autoResize"
           placeholder="Add task..."
           class="scope-input"
+          rows="1"
         />
       </div>
     </div>
@@ -240,10 +260,14 @@ const displayName = computed(() => props.scope.name || '—')
   border: 1px solid var(--border-light);
   border-radius: 3px;
   font-size: 12px;
+  font-family: inherit;
   outline: none;
   box-sizing: border-box;
   background: var(--bg-input);
   color: var(--text-primary);
+  resize: none;
+  overflow: hidden;
+  line-height: 1.4;
 }
 .scope-input:focus {
   border-color: var(--border-focus);

@@ -81,10 +81,10 @@ function setupEditor(taskId: string) {
         padding: "0",
         fontFamily: "inherit",
         lineHeight: "1.6",
-        caretColor: "var(--text-primary)",
+        caretColor: "var(--cursor-color)",
       },
       ".cm-cursor": {
-        borderLeftColor: "var(--text-primary)",
+        borderLeftColor: "var(--cursor-color)",
       },
       ".cm-activeLine": {
         backgroundColor: "var(--bg-hover)",

@@ -16,6 +16,7 @@ export default [
         setTimeout: 'readonly',
         HTMLElement: 'readonly',
         HTMLInputElement: 'readonly',
+        HTMLTextAreaElement: 'readonly',
         SVGSVGElement: 'readonly',
         DragEvent: 'readonly',
         Event: 'readonly',

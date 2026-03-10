@@ -16,6 +16,8 @@ constraints:
   - Yjs-backed collaborative editing of task detail text
   - Theme system with light, dark, and auto modes (auto follows OS preference via prefers-color-scheme)
   - Theme preference persisted to localStorage
+  - "Catppuccin color palette — Latte for light, Frappé for dark (https://github.com/catppuccin/palette)"
+  - "Follow Catppuccin style guide for color mapping (https://github.com/catppuccin/catppuccin/blob/main/docs/style-guide.md)"
 
 acceptance_criteria:
   - Board initializes with exactly 10 empty scope dropzones visible immediately
@@ -153,7 +155,7 @@ exit_conditions:
     criteria: "npm run build produces a dist/ folder that serves correctly on a static host"
 
 metadata:
-  version: 3.1.0
+  version: 3.2.0
   created: "2026-03-10T08:15:00-04:00"
   ambiguity_score: 0.08
   source: ouroboros-interview-plugin-fallback

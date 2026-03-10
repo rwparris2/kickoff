@@ -1,4 +1,4 @@
-import { ref, computed, watchEffect, onUnmounted } from 'vue'
+import { ref, computed, watchEffect } from 'vue'
 
 export type ThemeMode = 'light' | 'dark' | 'auto'
 export type ResolvedTheme = 'light' | 'dark'
