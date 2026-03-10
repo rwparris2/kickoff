@@ -2,7 +2,10 @@ goal: >
   Build a real-time collaborative web tool for Shape Up kick-off exercises.
   A freeform workspace where a team lead and developers break down shaped work
   into scopes by dumping tasks, grouping them, flagging risks, and drawing
-  dependency arrows to sequence work.
+  dependency arrows to sequence work. The board features a phase-aware layout
+  system (Dump → Group → Name → Flag → Sequence) that guides users through
+  Ryan Singer's kick-off exercise progression, adapting visual hierarchy and
+  layout proportions based on the current phase while remaining fully freeform.
 
 constraints:
   - Vue 3 (no Nuxt, no UI component library)
@@ -18,8 +21,18 @@ constraints:
   - Theme preference persisted to localStorage
   - "Catppuccin color palette — Latte for light, Frappé for dark (https://github.com/catppuccin/palette)"
   - "Follow Catppuccin style guide for color mapping (https://github.com/catppuccin/catppuccin/blob/main/docs/style-guide.md)"
+  - Preserve existing Catppuccin color scheme — do not significantly alter the palette
+  - Phase state is Yjs-synced shared state — all collaborators see the same active phase
+  - Phase is also reflected in URL query param (?phase=dump, ?phase=group, etc.)
+  - Phase-aware styling uses CSS-only approach via data-phase attribute on board container
+  - Keep existing Demo button in the top bar
+  - Keep existing Share button in the top bar
+  - Detail drawer available in all phases (not phase-gated)
+  - No scope-level collapse/expand — scopes always show all tasks
+  - "Redesign spec: merge both halves of ui-refactor/redisgn.md, first half wins ties on conflicts"
 
 acceptance_criteria:
+  # Existing core functionality (unchanged)
   - Board initializes with exactly 10 empty scope dropzones visible immediately
   - Users can rapidly type tasks into a "Dump" column with no organization required
   - Users can add tasks directly inside any scope dropzone (inline task entry per scope)
@@ -46,9 +59,77 @@ acceptance_criteria:
   - Theme choice persists across page reloads via localStorage
   - All board elements (dump column, scope boxes, task items, detail drawer, arrows) respect the active theme
 
+  # Phase Stepper
+  - A horizontal phase stepper renders in the top bar showing 5 phases — Dump (↓), Group (◫), Name (Aa), Flag (⚑), Sequence (→)
+  - Each phase button is a pill shape with icon + label, connected by thin horizontal lines
+  - Active phase has blue border+background, completed phases show green with ✓ icon, future phases are dimmed at 0.5 opacity
+  - Connector lines between phases are green (left phase completed) or surface1 (not completed)
+  - Clicking any phase button transitions the board immediately — no gates or prerequisites
+  - Phase state is synced via Yjs so all collaborators see the same active phase
+  - Phase is reflected in URL query param (?phase=dump) and updated on phase change
+  - A phase description bar renders below the top bar with phase label + description text + right-aligned contextual hints
+
+  # Phase 1 — Dump Layout
+  - During dump phase, the dump column expands to ~45% viewport width (min 360px, max 600px)
+  - Scope area shows 10 small numbered dashed squares (56x56px) as collapsed targets, not full scope boxes
+  - Above targets: "SCOPE TARGETS — YOU'LL USE THESE NEXT" label; below: coaching text about finishing dumping first
+  - Input field has blue border signaling "type here" emphasis
+  - Empty dump state shows coaching text: "Don't organize yet. Just get everything out of your head."
+  - Phase bar right hint shows "{n} tasks dumped" count
+
+  # Phase 2 — Group Layout
+  - Dump column shrinks to narrow sidebar (180px, min 160px, max 220px) with smooth 0.4s cubic-bezier transition
+  - Scope grid expands to fill remaining viewport as CSS grid with responsive columns (3 on wide viewports, 2 below ~900px)
+  - All 10 scope boxes visible as drop targets during group phase
+  - Scope headers show only scope number (1-10), no name field visible
+  - Dump tasks show drag handle (⠿) and reduced opacity (0.7)
+  - Input placeholder changes to "+ Add task"
+
+  # Phase 3 — Name Layout
+  - Same layout as Group (narrow dump + scope grid)
+  - Scopes with tasks but no name show "Name this scope..." prompt in blue italic
+  - When a name is entered, it appears with a brief blue highlight animation (fadeHighlight 0.5s)
+  - Scope numbers persist in header regardless of naming state
+  - Empty scopes (no tasks) collapse to small labeled chips rather than full boxes
+
+  # Phase 4 — Flag Layout
+  - Same layout as Group/Name
+  - Each scope with tasks shows a ⚑ icon in header — surface2 when unflagged, red when flagged
+  - Flagged scopes get red border + box shadow glow (0 0 0 1px red/25%, 0 2px 8px red/8%)
+  - Phase bar right hint: "Click ⚑ on scopes with unknowns" in red
+  - Empty scopes collapse to chips
+
+  # Phase 5 — Sequence Layout
+  - Same layout as Group/Name/Flag
+  - Each scope assigned a unique Catppuccin accent color by index (blue, red, peach, mauve, teal, pink, yellow, flamingo, sapphire, green)
+  - All outgoing arrows from a scope use that scope's assigned color (color-by-source strategy)
+  - Scope headers show colored dot (8x8px circle) matching the scope's accent color
+  - Scopes with outgoing arrows get subtle border tint at 50% opacity of their accent color
+  - Empty scopes collapse to chips
+
+  # Arrow Rendering
+  - Arrows render as SVG overlay (position absolute, pointer-events none) on the scope grid
+  - Arrow paths use cubic Bézier curves (cx1=fromX+0.3*dx, cy1=fromY, cx2=fromX+0.7*dx, cy2=toY)
+  - Each source scope gets its own SVG marker definition for colored arrowheads
+  - Default arrow state: dashed (stroke-dasharray 6,4), 0.65 opacity, 2px stroke width
+  - Hover-to-isolate: hovering a scope makes connected arrows solid+bright (opacity 1.0, width 2.5px, no dash) while unrelated arrows fade to 0.15 opacity
+  - Staggered arrow draw-in animation on entering sequence phase (0.5s per arrow, 0.1s stagger)
+
+  # Animations
+  - Dump column width animates between phases with 0.4s cubic-bezier(0.4, 0, 0.2, 1) transition
+  - New dump tasks slide in with 0.15s ease-out translateY(-8px) animation
+  - Scope name highlight animation (fadeHighlight) on name entry — blue at 20% opacity fading to transparent over 0.5s
+  - Detail drawer slides in from right with 0.2s ease-out translateX(20px) animation
+  - Arrow hover transitions: opacity and stroke-width over 0.2s
+
+  # Data-Phase CSS Architecture
+  - Board container element has data-phase attribute set to current phase ID (dump/group/name/flag/sequence)
+  - All phase-aware styling uses CSS selectors like [data-phase="dump"] .dump-column { width: 45%; }
+  - Components remain phase-agnostic — they don't import or consume phase state directly
+
 ontology_schema:
   name: KickoffBoard
-  description: Domain model for a Shape Up kick-off planning board with 10 fixed dropzones
+  description: Domain model for a Shape Up kick-off planning board with phase-aware layout and 10 fixed dropzones
   fields:
     - name: board
       type: object
@@ -119,26 +200,38 @@ ontology_schema:
     - name: resolvedTheme
       type: string
       description: "The effective theme after resolving auto mode: always 'light' or 'dark' (derived from OS preference when theme is 'auto')"
+    - name: phase
+      type: string
+      description: "Current board phase: 'dump', 'group', 'name', 'flag', or 'sequence' — synced via Yjs shared state and reflected in URL query param"
+    - name: scopeAccentColors
+      type: array
+      description: "Fixed mapping of scope index (0-9) to Catppuccin accent color keys: [blue, red, peach, mauve, teal, pink, yellow, flamingo, sapphire, green]"
+    - name: hoveredScopeId
+      type: string|null
+      description: "The scope currently being hovered during sequence phase for arrow isolation (local UI state, not synced)"
 
 evaluation_principles:
+  - name: phase_guidance
+    description: The phase stepper clearly communicates current phase, completed phases, and available phases; layout shifts feel intentional and guide the methodology
+    weight: 0.20
+  - name: layout_adaptation
+    description: Dump column correctly resizes between phases; scope grid uses responsive 2-3 columns; transitions are smooth and polished
+    weight: 0.20
   - name: collaboration_fidelity
-    description: Real-time edits sync instantly across all connected peers with no conflicts
-    weight: 0.25
-  - name: dump_speed
-    description: Zero friction task entry — typing and hitting enter creates tasks as fast as possible
-    weight: 0.20
-  - name: drag_interaction
-    description: Drag-and-drop from dump to scopes is smooth, intuitive, and works on desktop browsers
-    weight: 0.20
-  - name: visual_clarity
-    description: Board layout — dump column left, 10 scope dropzones in grid right, arrows visible; both light and dark themes maintain clear contrast and readability
+    description: Real-time edits sync instantly across all connected peers including phase state; all collaborators see the same active phase
     weight: 0.15
-  - name: nesting_usability
-    description: Creating, viewing, and collapsing nested subtasks feels natural and non-disruptive
-    weight: 0.05
-  - name: detail_editing
-    description: Task detail panel opens smoothly, ProseMark markdown editor fills full drawer body, collaborative edits sync in real-time
+  - name: arrow_clarity
+    description: Dependency arrows are color-coded by source scope, use smooth Bézier curves, and hover-to-isolate makes individual connections traceable
+    weight: 0.15
+  - name: dump_speed
+    description: Zero friction task entry — typing and hitting enter creates tasks as fast as possible; dump phase emphasizes rapid entry
     weight: 0.10
+  - name: progressive_disclosure
+    description: Scope features appear progressively — no name fields in Group, name prompts in Name, flags in Flag, color dots in Sequence; empty scopes collapse to chips
+    weight: 0.10
+  - name: animation_quality
+    description: All animations feel responsive and intentional — dump column transitions, task slide-in, name highlights, arrow draw-in, hover effects
+    weight: 0.05
   - name: zero_ops
     description: Deploys as a static site with no server, no database, no ongoing costs
     weight: 0.05
@@ -147,15 +240,21 @@ exit_conditions:
   - name: core_complete
     description: All acceptance criteria are met and verifiable
     criteria: Every acceptance criterion passes manual testing
+  - name: phase_system_works
+    description: Phase stepper navigates between all 5 phases with correct layout changes
+    criteria: Clicking each phase button transitions layout correctly; phase syncs across Yjs peers; URL query param updates
+  - name: arrow_redesign_works
+    description: Arrows are color-coded by source, use Bézier paths, and hover-to-isolate functions
+    criteria: Each scope's outgoing arrows use its assigned accent color; hovering a scope isolates its connections; staggered draw-in animates on phase entry
   - name: collaboration_verified
-    description: Two browser tabs can join the same room and see each other's changes in real-time
-    criteria: Open two tabs with the same room URL, create tasks in one, see them appear in the other
+    description: Two browser tabs can join the same room and see each other's changes in real-time including phase transitions
+    criteria: Open two tabs with the same room URL, change phase in one, see it update in the other; create tasks, see them appear
   - name: deployable
     description: The app builds to static files and deploys successfully
     criteria: "npm run build produces a dist/ folder that serves correctly on a static host"
 
 metadata:
-  version: 3.2.0
-  created: "2026-03-10T08:15:00-04:00"
-  ambiguity_score: 0.08
+  version: 4.0.0
+  created: "2026-03-10T11:45:00-04:00"
+  ambiguity_score: 0.12
   source: ouroboros-interview-plugin-fallback
