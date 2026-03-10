@@ -1,0 +1,10 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(which uvx:*)",
+      "WebFetch(domain:www.ryansinger.co)",
+      "Bash(git checkout:*)",
+      "mcp__plugin_ouroboros_ouroboros__ouroboros_execute_seed"
+    ]
+  }
+}
