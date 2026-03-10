@@ -97,8 +97,8 @@ function getChildren(taskId: string, allTasks: Task[]): Task[] {
 
 <style scoped>
 .dump-column {
-  background: #f8f8f8;
-  border: 2px solid #e0e0e0;
+  background: var(--bg-secondary);
+  border: 2px solid var(--border);
   border-radius: 6px;
   padding: 12px;
   min-height: 300px;
@@ -107,8 +107,8 @@ function getChildren(taskId: string, allTasks: Task[]): Task[] {
   transition: border-color 0.15s;
 }
 .dump-column.drag-over {
-  border-color: #4a90d9;
-  background: #f0f4ff;
+  border-color: var(--accent);
+  background: var(--bg-accent);
 }
 .dump-header {
   display: flex;
@@ -120,11 +120,11 @@ function getChildren(taskId: string, allTasks: Task[]): Task[] {
   margin: 0;
   font-size: 15px;
   font-weight: 600;
-  color: #333;
+  color: var(--text-primary);
 }
 .task-count {
-  background: #ddd;
-  color: #666;
+  background: var(--badge-bg);
+  color: var(--badge-text);
   font-size: 11px;
   padding: 1px 6px;
   border-radius: 10px;
@@ -132,15 +132,17 @@ function getChildren(taskId: string, allTasks: Task[]): Task[] {
 .dump-input {
   width: 100%;
   padding: 8px 10px;
-  border: 1px solid #ccc;
+  border: 1px solid var(--border-input);
   border-radius: 4px;
   font-size: 13px;
   outline: none;
   box-sizing: border-box;
+  background: var(--bg-primary);
+  color: var(--text-primary);
 }
 .dump-input:focus {
-  border-color: #4a90d9;
-  box-shadow: 0 0 0 2px rgba(74, 144, 217, 0.15);
+  border-color: var(--border-focus);
+  box-shadow: 0 0 0 2px var(--accent-bg);
 }
 .dump-input-row {
   margin-bottom: 8px;

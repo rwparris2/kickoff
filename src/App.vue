@@ -3,11 +3,13 @@ import { computed, ref } from 'vue'
 import { useRoom } from '@/composables/useRoom'
 import { useBoard } from '@/composables/useBoard'
 import { useCursors } from '@/composables/useCursors'
+import { useTheme } from '@/composables/useTheme'
 import DumpColumn from '@/components/DumpColumn.vue'
 import ScopeBox from '@/components/ScopeBox.vue'
 import DependencyArrows from '@/components/DependencyArrows.vue'
 import CursorOverlay from '@/components/CursorOverlay.vue'
 import DetailDrawer from '@/components/DetailDrawer.vue'
+import ThemeToggle from '@/components/ThemeToggle.vue'
 
 const { roomId, shareUrl } = useRoom()
 const {
@@ -31,6 +33,7 @@ const {
 } = useBoard(roomId)
 
 const { remoteCursors } = useCursors(getProvider)
+useTheme()
 
 const arrowSource = ref<string | null>(null)
 const copied = ref(false)
@@ -115,6 +118,7 @@ function copyShareUrl() {
         <button class="share-btn" @click="copyShareUrl">
           {{ copied ? 'Copied!' : 'Share' }}
         </button>
+        <ThemeToggle />
       </div>
     </header>
     <div class="board" :class="{ 'drawer-open': selectedTask }">
@@ -170,6 +174,63 @@ function copyShareUrl() {
 </template>
 
 <style>
+:root,
+[data-theme="light"] {
+  --bg-page: #fafafa;
+  --bg-primary: #fff;
+  --bg-secondary: #f8f8f8;
+  --bg-hover: #f0f0f0;
+  --bg-input: #fafafa;
+  --bg-input-focus: #fff;
+  --bg-accent: #f0f4ff;
+  --text-primary: #333;
+  --text-secondary: #666;
+  --text-muted: #888;
+  --text-placeholder: #bbb;
+  --border: #e0e0e0;
+  --border-light: #ddd;
+  --border-input: #ccc;
+  --border-focus: #4a90d9;
+  --accent: #4a90d9;
+  --accent-bg: rgba(74, 144, 217, 0.15);
+  --danger: #e44;
+  --danger-bg: rgba(228, 68, 68, 0.15);
+  --arrow: #f0a030;
+  --arrow-bg: #fef5e0;
+  --badge-bg: #ddd;
+  --badge-text: #666;
+  --shadow-drawer: rgba(0, 0, 0, 0.08);
+  --arrow-remove-bg: #fff;
+}
+
+[data-theme="dark"] {
+  --bg-page: #1a1a2e;
+  --bg-primary: #16213e;
+  --bg-secondary: #1a1a2e;
+  --bg-hover: #1f2b47;
+  --bg-input: #1a1a2e;
+  --bg-input-focus: #16213e;
+  --bg-accent: #1a2744;
+  --text-primary: #e0e0e0;
+  --text-secondary: #a0a0b0;
+  --text-muted: #707080;
+  --text-placeholder: #505060;
+  --border: #2a2a4a;
+  --border-light: #2a2a4a;
+  --border-input: #3a3a5a;
+  --border-focus: #4a90d9;
+  --accent: #5a9fea;
+  --accent-bg: rgba(90, 159, 234, 0.15);
+  --danger: #f06060;
+  --danger-bg: rgba(240, 96, 96, 0.15);
+  --arrow: #f0a030;
+  --arrow-bg: #3a2e10;
+  --badge-bg: #2a2a4a;
+  --badge-text: #a0a0b0;
+  --shadow-drawer: rgba(0, 0, 0, 0.3);
+  --arrow-remove-bg: #16213e;
+}
+
 * {
   margin: 0;
   padding: 0;
@@ -177,8 +238,8 @@ function copyShareUrl() {
 }
 body {
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-  background: #fafafa;
-  color: #333;
+  background: var(--bg-page);
+  color: var(--text-primary);
 }
 .app {
   height: 100vh;
@@ -190,8 +251,8 @@ body {
   align-items: center;
   justify-content: space-between;
   padding: 10px 16px;
-  background: #fff;
-  border-bottom: 1px solid #e0e0e0;
+  background: var(--bg-primary);
+  border-bottom: 1px solid var(--border);
   flex-shrink: 0;
 }
 .topbar h1 {
@@ -206,21 +267,22 @@ body {
 }
 .peer-count {
   font-size: 12px;
-  color: #888;
-  background: #f0f0f0;
+  color: var(--text-muted);
+  background: var(--bg-hover);
   padding: 3px 8px;
   border-radius: 10px;
 }
 .share-btn {
   font-size: 13px;
   padding: 5px 12px;
-  border: 1px solid #ccc;
+  border: 1px solid var(--border-input);
   border-radius: 4px;
-  background: #fff;
+  background: var(--bg-primary);
+  color: var(--text-primary);
   cursor: pointer;
 }
 .share-btn:hover {
-  background: #f0f0f0;
+  background: var(--bg-hover);
 }
 .board {
   flex: 1;

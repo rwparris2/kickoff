@@ -67,6 +67,8 @@ function setupEditor(taskId: string) {
       "&": {
         height: "100%",
         fontSize: "14px",
+        backgroundColor: "var(--bg-primary)",
+        color: "var(--text-primary)",
       },
       ".cm-scroller": {
         overflow: "auto",
@@ -79,6 +81,16 @@ function setupEditor(taskId: string) {
         padding: "0",
         fontFamily: "inherit",
         lineHeight: "1.6",
+        caretColor: "var(--text-primary)",
+      },
+      ".cm-cursor": {
+        borderLeftColor: "var(--text-primary)",
+      },
+      ".cm-activeLine": {
+        backgroundColor: "var(--bg-hover)",
+      },
+      ".cm-selectionBackground, &.cm-focused .cm-selectionBackground": {
+        backgroundColor: "var(--accent-bg)",
       },
     }),
   ];
@@ -137,19 +149,20 @@ onUnmounted(destroyEditor);
   right: 0;
   width: 400px;
   height: 100vh;
-  background: #fff;
-  border-left: 1px solid #e0e0e0;
-  box-shadow: -4px 0 12px rgba(0, 0, 0, 0.08);
+  background: var(--bg-primary);
+  border-left: 1px solid var(--border);
+  box-shadow: -4px 0 12px var(--shadow-drawer);
   z-index: 1000;
   display: flex;
   flex-direction: column;
+  color: var(--text-primary);
 }
 .drawer-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
   padding: 12px 16px;
-  border-bottom: 1px solid #e0e0e0;
+  border-bottom: 1px solid var(--border);
   flex-shrink: 0;
 }
 .drawer-title {
@@ -167,14 +180,14 @@ onUnmounted(destroyEditor);
   background: none;
   font-size: 20px;
   cursor: pointer;
-  color: #999;
+  color: var(--text-muted);
   padding: 0 4px;
   line-height: 1;
   flex-shrink: 0;
   margin-left: 8px;
 }
 .drawer-close:hover {
-  color: #333;
+  color: var(--text-primary);
 }
 .drawer-body {
   flex: 1;

@@ -21,6 +21,8 @@ acceptance_criteria:
   - Board initializes with exactly 10 empty scope dropzones visible immediately
   - Users can rapidly type tasks into a "Dump" column with no organization required
   - Users can add tasks directly inside any scope dropzone (inline task entry per scope)
+  - Task text supports multiline content — Shift+Enter inserts a newline within the task, while Enter alone confirms/creates the task
+  - Multiline task text renders with preserved line breaks in both dump column and scope boxes
   - Tasks support nesting (subtasks) — any task can contain child tasks, in dump or scopes
   - Nested items display indented under their parent with collapse/expand toggle
   - Users can drag tasks from the dump into any of the 10 scope dropzones
@@ -63,7 +65,7 @@ ontology_schema:
       description: Unique identifier for a task
     - name: taskText
       type: string
-      description: The text content of a task
+      description: The text content of a task (may contain newline characters for multiline content entered via Shift+Enter)
     - name: taskParentId
       type: string|null
       description: Parent task ID for nesting (null if top-level)

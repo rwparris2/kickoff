@@ -85,7 +85,7 @@ watch(() => props.dependencies, () => nextTick(updateLines), { deep: true })
         refY="3"
         orient="auto"
       >
-        <polygon points="0 0, 8 3, 0 6" fill="#f0a030" />
+        <polygon points="0 0, 8 3, 0 6" fill="var(--arrow, #f0a030)" />
       </marker>
     </defs>
     <g v-for="(line, i) in lines" :key="i">
@@ -94,7 +94,7 @@ watch(() => props.dependencies, () => nextTick(updateLines), { deep: true })
         :y1="line.y1"
         :x2="line.x2"
         :y2="line.y2"
-        stroke="#f0a030"
+        stroke="var(--arrow, #f0a030)"
         stroke-width="2"
         marker-end="url(#arrowhead)"
       />
@@ -102,8 +102,8 @@ watch(() => props.dependencies, () => nextTick(updateLines), { deep: true })
         :cx="line.midX"
         :cy="line.midY"
         r="8"
-        fill="#fff"
-        stroke="#f0a030"
+        fill="var(--arrow-remove-bg, #fff)"
+        stroke="var(--arrow, #f0a030)"
         stroke-width="1.5"
         class="remove-btn"
         @click="emit('removeDependency', line.fromScopeId, line.toScopeId)"
@@ -113,7 +113,7 @@ watch(() => props.dependencies, () => nextTick(updateLines), { deep: true })
         :y="line.midY + 4"
         text-anchor="middle"
         font-size="11"
-        fill="#f0a030"
+        fill="var(--arrow, #f0a030)"
         class="remove-btn"
         @click="emit('removeDependency', line.fromScopeId, line.toScopeId)"
       >×</text>
@@ -136,6 +136,6 @@ watch(() => props.dependencies, () => nextTick(updateLines), { deep: true })
   cursor: pointer;
 }
 .remove-btn:hover {
-  fill: #e44;
+  fill: var(--danger, #e44);
 }
 </style>

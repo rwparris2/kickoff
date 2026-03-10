@@ -151,8 +151,8 @@ const displayName = computed(() => props.scope.name || '—')
 
 <style scoped>
 .scope-box {
-  background: #fff;
-  border: 2px solid #e0e0e0;
+  background: var(--bg-primary);
+  border: 2px solid var(--border);
   border-radius: 6px;
   padding: 10px;
   min-height: 120px;
@@ -162,15 +162,15 @@ const displayName = computed(() => props.scope.name || '—')
   position: relative;
 }
 .scope-box.drag-over {
-  border-color: #4a90d9;
-  background: #f0f4ff;
+  border-color: var(--accent);
+  background: var(--bg-accent);
 }
 .scope-box.risky {
-  border-color: #e44;
-  box-shadow: 0 0 0 2px rgba(228, 68, 68, 0.15);
+  border-color: var(--danger);
+  box-shadow: 0 0 0 2px var(--danger-bg);
 }
 .scope-box.arrow-source {
-  border-color: #f0a030;
+  border-color: var(--arrow);
   box-shadow: 0 0 0 2px rgba(240, 160, 48, 0.2);
 }
 .scope-header {
@@ -183,7 +183,7 @@ const displayName = computed(() => props.scope.name || '—')
 .scope-name {
   font-weight: 600;
   font-size: 14px;
-  color: #333;
+  color: var(--text-primary);
   outline: none;
   padding: 1px 4px;
   border-radius: 3px;
@@ -191,7 +191,7 @@ const displayName = computed(() => props.scope.name || '—')
   flex: 1;
 }
 .scope-name:focus {
-  background: #f0f4ff;
+  background: var(--bg-accent);
 }
 .scope-actions {
   display: flex;
@@ -205,27 +205,27 @@ const displayName = computed(() => props.scope.name || '—')
   font-size: 14px;
   padding: 2px 4px;
   border-radius: 3px;
-  color: #bbb;
+  color: var(--text-placeholder);
 }
 .scope-actions button:hover {
-  background: #f0f0f0;
-  color: #666;
+  background: var(--bg-hover);
+  color: var(--text-secondary);
 }
 .risk-btn.active {
-  color: #e44 !important;
+  color: var(--danger) !important;
 }
 .arrow-btn.active {
-  color: #f0a030 !important;
-  background: #fef5e0 !important;
+  color: var(--arrow) !important;
+  background: var(--arrow-bg) !important;
 }
 .delete-btn:hover {
-  color: #e44 !important;
+  color: var(--danger) !important;
 }
 .scope-tasks {
   flex: 1;
 }
 .scope-empty {
-  color: #bbb;
+  color: var(--text-placeholder);
   font-size: 12px;
   text-align: center;
   padding: 16px 0;
@@ -237,15 +237,16 @@ const displayName = computed(() => props.scope.name || '—')
 .scope-input {
   width: 100%;
   padding: 4px 6px;
-  border: 1px solid #ddd;
+  border: 1px solid var(--border-light);
   border-radius: 3px;
   font-size: 12px;
   outline: none;
   box-sizing: border-box;
-  background: #fafafa;
+  background: var(--bg-input);
+  color: var(--text-primary);
 }
 .scope-input:focus {
-  border-color: #4a90d9;
-  background: #fff;
+  border-color: var(--border-focus);
+  background: var(--bg-input-focus);
 }
 </style>

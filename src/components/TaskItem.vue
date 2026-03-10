@@ -130,17 +130,18 @@ function getChildren(taskId: string): Task[] {
   align-items: center;
   gap: 4px;
   padding: 4px 6px;
-  border: 1px solid #ddd;
+  border: 1px solid var(--border-light);
   border-radius: 3px;
   margin-bottom: 3px;
-  background: #fff;
+  background: var(--bg-primary);
+  color: var(--text-primary);
   cursor: grab;
 }
 .task-row:hover {
-  border-color: #999;
+  border-color: var(--text-muted);
 }
 .drag-handle {
-  color: #bbb;
+  color: var(--text-placeholder);
   font-size: 12px;
   cursor: grab;
   flex-shrink: 0;
@@ -155,12 +156,12 @@ function getChildren(taskId: string): Task[] {
   border-radius: 2px;
 }
 .task-text:focus {
-  background: #f0f4ff;
+  background: var(--bg-accent);
 }
 .task-delete {
   border: none;
   background: none;
-  color: #ccc;
+  color: var(--text-placeholder);
   cursor: pointer;
   font-size: 16px;
   padding: 0 2px;
@@ -168,7 +169,7 @@ function getChildren(taskId: string): Task[] {
   flex-shrink: 0;
 }
 .task-delete:hover {
-  color: #e44;
+  color: var(--danger);
 }
 .collapse-btn {
   border: none;
@@ -176,13 +177,13 @@ function getChildren(taskId: string): Task[] {
   cursor: pointer;
   font-size: 10px;
   padding: 0 2px;
-  color: #999;
+  color: var(--text-muted);
   flex-shrink: 0;
   width: 14px;
   text-align: center;
 }
 .collapse-btn:hover {
-  color: #333;
+  color: var(--text-primary);
 }
 .collapse-spacer {
   width: 14px;
@@ -191,7 +192,7 @@ function getChildren(taskId: string): Task[] {
 .detail-btn {
   border: none;
   background: none;
-  color: #ccc;
+  color: var(--text-placeholder);
   cursor: pointer;
   font-size: 12px;
   padding: 0 2px;
@@ -199,12 +200,12 @@ function getChildren(taskId: string): Task[] {
   flex-shrink: 0;
 }
 .detail-btn:hover {
-  color: #4a90d9;
+  color: var(--accent);
 }
 .task-item.drop-before {
-  border-top: 2px solid #4a90d9;
+  border-top: 2px solid var(--accent);
 }
 .task-item.drop-after {
-  border-bottom: 2px solid #4a90d9;
+  border-bottom: 2px solid var(--accent);
 }
 </style>
