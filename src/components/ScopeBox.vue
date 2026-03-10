@@ -15,6 +15,7 @@ const emit = defineEmits<{
   toggleRisk: [scopeId: string]
   delete: [scopeId: string]
   dropTask: [taskId: string, scopeId: string]
+  addTask: [text: string, scopeId: string]
   updateText: [taskId: string, text: string]
   deleteTask: [taskId: string]
   dragstartTask: [taskId: string]
@@ -22,6 +23,7 @@ const emit = defineEmits<{
   arrowStart: [scopeId: string]
   arrowEnd: [scopeId: string]
   reorderTask: [draggedTaskId: string, targetTaskId: string, position: 'before' | 'after']
+  openDetail: [taskId: string]
 }>()
 
 const dragOver = ref(false)
@@ -61,6 +63,15 @@ function onNameKeydown(e: KeyboardEvent) {
 
 function getChildren(taskId: string): Task[] {
   return props.allTasks.filter(t => t.parentId === taskId)
+}
+
+const newTaskText = ref('')
+
+function onAddTask() {
+  const text = newTaskText.value.trim()
+  if (!text) return
+  emit('addTask', text, props.scope.id)
+  newTaskText.value = ''
 }
 
 const displayName = computed(() => props.scope.name || '—')
@@ -121,9 +132,18 @@ const displayName = computed(() => props.scope.name || '—')
         @dragstart="(id) => emit('dragstartTask', id)"
         @nest="(id, pid) => emit('nestTask', id, pid)"
         @reorder="(did, tid, pos) => emit('reorderTask', did, tid, pos)"
+        @open-detail="(id) => emit('openDetail', id)"
       />
-      <div v-if="tasks.length === 0" class="scope-empty">
+      <div v-if="tasks.length === 0 && !newTaskText" class="scope-empty">
         Drop tasks here
+      </div>
+      <div class="scope-input-row">
+        <input
+          v-model="newTaskText"
+          @keydown.enter="onAddTask"
+          placeholder="Add task..."
+          class="scope-input"
+        />
       </div>
     </div>
   </div>
@@ -210,5 +230,22 @@ const displayName = computed(() => props.scope.name || '—')
   text-align: center;
   padding: 16px 0;
   font-style: italic;
+}
+.scope-input-row {
+  margin-top: 4px;
+}
+.scope-input {
+  width: 100%;
+  padding: 4px 6px;
+  border: 1px solid #ddd;
+  border-radius: 3px;
+  font-size: 12px;
+  outline: none;
+  box-sizing: border-box;
+  background: #fafafa;
+}
+.scope-input:focus {
+  border-color: #4a90d9;
+  background: #fff;
 }
 </style>

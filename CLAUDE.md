@@ -18,7 +18,7 @@ Kickoff is a real-time collaborative web tool for Shape Up kick-off exercises. T
 
 - **Vue 3** with Composition API + `<script setup>` + TypeScript (strict mode)
 - **Yjs** CRDT with **y-webrtc** for P2P real-time sync (signaling via `wss://signaling.yjs.dev`)
-- **ProseMirror** with y-prosemirror for collaborative rich text editing in task details
+- **ProseMark** (`@prosemark/core`) for markdown editing in task details, with Yjs for collaboration
 - **Vite** for dev/build, **Vitest** with happy-dom for testing
 - **`@` path alias** maps to `src/` (configured in both vite.config.ts and tsconfig.json)
 

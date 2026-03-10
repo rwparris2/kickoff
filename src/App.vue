@@ -7,6 +7,7 @@ import DumpColumn from '@/components/DumpColumn.vue'
 import ScopeBox from '@/components/ScopeBox.vue'
 import DependencyArrows from '@/components/DependencyArrows.vue'
 import CursorOverlay from '@/components/CursorOverlay.vue'
+import DetailDrawer from '@/components/DetailDrawer.vue'
 
 const { roomId, shareUrl } = useRoom()
 const {
@@ -15,13 +16,13 @@ const {
   dependencies,
   peerCount,
   getProvider,
+  getYDoc,
   addTask,
   updateTaskText,
   moveTask,
   reorderTask,
   deleteTask,
   nestTask,
-  addScope,
   renameScope,
   toggleRisk,
   deleteScope,
@@ -33,9 +34,14 @@ const { remoteCursors } = useCursors(getProvider)
 
 const arrowSource = ref<string | null>(null)
 const copied = ref(false)
+const selectedTaskId = ref<string | null>(null)
 
 const dumpTasks = computed(() =>
   tasks.value.filter(t => t.scopeId === null && t.parentId === null)
+)
+
+const selectedTask = computed(() =>
+  selectedTaskId.value ? tasks.value.find(t => t.id === selectedTaskId.value) ?? null : null
 )
 
 function scopeTasks(scopeId: string) {
@@ -44,6 +50,10 @@ function scopeTasks(scopeId: string) {
 
 function onAddTask(text: string) {
   addTask(text, null)
+}
+
+function onAddTaskToScope(text: string, scopeId: string) {
+  addTask(text, scopeId)
 }
 
 function onDropToDump(taskId: string) {
@@ -63,13 +73,11 @@ function onReorderScope(scopeId: string, draggedTaskId: string, targetTaskId: st
 }
 
 function onArrowStart(scopeId: string) {
-  // If we already have a source and this is a different scope, complete the arrow
   if (arrowSource.value && arrowSource.value !== scopeId) {
     addDependency(arrowSource.value, scopeId)
     arrowSource.value = null
     return
   }
-  // Toggle source selection
   if (arrowSource.value === scopeId) {
     arrowSource.value = null
   } else {
@@ -84,13 +92,15 @@ function onArrowEnd(scopeId: string) {
   }
 }
 
+function onOpenDetail(taskId: string) {
+  selectedTaskId.value = taskId
+}
+
 function copyShareUrl() {
   navigator.clipboard.writeText(shareUrl())
   copied.value = true
   setTimeout(() => { copied.value = false }, 2000)
 }
-
-const canAddScope = computed(() => scopes.value.length < 10)
 </script>
 
 <template>
@@ -107,7 +117,7 @@ const canAddScope = computed(() => scopes.value.length < 10)
         </button>
       </div>
     </header>
-    <div class="board">
+    <div class="board" :class="{ 'drawer-open': selectedTask }">
       <DumpColumn
         :tasks="dumpTasks"
         :all-tasks="tasks"
@@ -118,6 +128,7 @@ const canAddScope = computed(() => scopes.value.length < 10)
         @drop="onDropToDump"
         @nest="nestTask"
         @reorder="onReorderDump"
+        @open-detail="onOpenDetail"
       />
       <div class="scopes-area" style="position: relative;">
         <DependencyArrows
@@ -136,6 +147,7 @@ const canAddScope = computed(() => scopes.value.length < 10)
             @toggle-risk="toggleRisk"
             @delete="deleteScope"
             @drop-task="onDropToScope"
+            @add-task="onAddTaskToScope"
             @update-text="updateTaskText"
             @delete-task="deleteTask"
             @dragstart-task="() => {}"
@@ -143,23 +155,17 @@ const canAddScope = computed(() => scopes.value.length < 10)
             @reorder-task="(did: string, tid: string, pos: 'before' | 'after') => onReorderScope(scope.id, did, tid, pos)"
             @arrow-start="onArrowStart"
             @arrow-end="onArrowEnd"
+            @open-detail="onOpenDetail"
           />
-          <button
-            v-if="canAddScope"
-            class="add-scope-btn"
-            @click="addScope"
-          >
-            + Add scope
-          </button>
-          <div
-            v-if="!canAddScope"
-            class="scope-limit"
-          >
-            Max 10 scopes reached
-          </div>
         </div>
       </div>
     </div>
+    <DetailDrawer
+      :task="selectedTask"
+      :get-y-doc="getYDoc"
+      :get-provider="getProvider"
+      @close="selectedTaskId = null"
+    />
   </div>
 </template>
 
@@ -223,6 +229,10 @@ body {
   gap: 16px;
   padding: 16px;
   overflow: hidden;
+  transition: padding-right 0.2s ease;
+}
+.board.drawer-open {
+  padding-right: 416px;
 }
 .scopes-area {
   overflow-y: auto;
@@ -233,34 +243,5 @@ body {
   grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
   gap: 12px;
   align-content: start;
-}
-.add-scope-btn {
-  border: 2px dashed #ccc;
-  border-radius: 6px;
-  background: none;
-  color: #999;
-  font-size: 13px;
-  padding: 24px;
-  cursor: pointer;
-  min-height: 120px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-.add-scope-btn:hover {
-  border-color: #999;
-  color: #666;
-}
-.scope-limit {
-  border: 2px dashed #eee;
-  border-radius: 6px;
-  color: #bbb;
-  font-size: 12px;
-  padding: 24px;
-  text-align: center;
-  min-height: 120px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
 }
 </style>

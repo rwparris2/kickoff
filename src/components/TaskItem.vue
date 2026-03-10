@@ -15,8 +15,10 @@ const emit = defineEmits<{
   dragstart: [taskId: string]
   nest: [taskId: string, parentId: string | null]
   reorder: [draggedTaskId: string, targetTaskId: string, position: 'before' | 'after']
+  openDetail: [taskId: string]
 }>()
 
+const collapsed = ref(false)
 const dropIndicator = ref<'before' | 'after' | null>(null)
 
 function onBlur(e: Event) {
@@ -82,6 +84,13 @@ function getChildren(taskId: string): Task[] {
     @drop="onDrop"
   >
     <div class="task-row">
+      <button
+        v-if="children.length > 0"
+        class="collapse-btn"
+        @click.stop="collapsed = !collapsed"
+        :title="collapsed ? 'Expand' : 'Collapse'"
+      >{{ collapsed ? '▸' : '▾' }}</button>
+      <span v-else class="collapse-spacer"></span>
       <span class="drag-handle">⠿</span>
       <span
         class="task-text"
@@ -90,21 +99,25 @@ function getChildren(taskId: string): Task[] {
         @keydown="onKeydown"
         v-text="task.text"
       />
-      <button class="task-delete" @click="emit('delete', task.id)" title="Delete">×</button>
+      <button class="detail-btn" @click.stop="emit('openDetail', task.id)" title="Details">☰</button>
+      <button class="task-delete" @click.stop="emit('delete', task.id)" title="Delete">×</button>
     </div>
-    <TaskItem
-      v-for="child in children"
-      :key="child.id"
-      :task="child"
-      :children="getChildren(child.id)"
-      :all-tasks="allTasks"
-      :depth="(depth || 0) + 1"
-      @update-text="(id, text) => emit('updateText', id, text)"
-      @delete="(id) => emit('delete', id)"
-      @dragstart="(id) => emit('dragstart', id)"
-      @nest="(id, pid) => emit('nest', id, pid)"
-      @reorder="(did, tid, pos) => emit('reorder', did, tid, pos)"
-    />
+    <template v-if="!collapsed">
+      <TaskItem
+        v-for="child in children"
+        :key="child.id"
+        :task="child"
+        :children="getChildren(child.id)"
+        :all-tasks="allTasks"
+        :depth="(depth || 0) + 1"
+        @update-text="(id, text) => emit('updateText', id, text)"
+        @delete="(id) => emit('delete', id)"
+        @dragstart="(id) => emit('dragstart', id)"
+        @nest="(id, pid) => emit('nest', id, pid)"
+        @reorder="(did, tid, pos) => emit('reorder', did, tid, pos)"
+        @open-detail="(id) => emit('openDetail', id)"
+      />
+    </template>
   </div>
 </template>
 
@@ -156,6 +169,37 @@ function getChildren(taskId: string): Task[] {
 }
 .task-delete:hover {
   color: #e44;
+}
+.collapse-btn {
+  border: none;
+  background: none;
+  cursor: pointer;
+  font-size: 10px;
+  padding: 0 2px;
+  color: #999;
+  flex-shrink: 0;
+  width: 14px;
+  text-align: center;
+}
+.collapse-btn:hover {
+  color: #333;
+}
+.collapse-spacer {
+  width: 14px;
+  flex-shrink: 0;
+}
+.detail-btn {
+  border: none;
+  background: none;
+  color: #ccc;
+  cursor: pointer;
+  font-size: 12px;
+  padding: 0 2px;
+  line-height: 1;
+  flex-shrink: 0;
+}
+.detail-btn:hover {
+  color: #4a90d9;
 }
 .task-item.drop-before {
   border-top: 2px solid #4a90d9;

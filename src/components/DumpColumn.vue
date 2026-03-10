@@ -16,6 +16,7 @@ const emit = defineEmits<{
   drop: [taskId: string]
   nest: [taskId: string, parentId: string | null]
   reorder: [draggedTaskId: string, targetTaskId: string, position: 'before' | 'after']
+  openDetail: [taskId: string]
 }>()
 
 const newTaskText = ref('')
@@ -88,6 +89,7 @@ function getChildren(taskId: string, allTasks: Task[]): Task[] {
         @dragstart="(id) => emit('dragstart', id)"
         @nest="(id, pid) => emit('nest', id, pid)"
         @reorder="(did, tid, pos) => emit('reorder', did, tid, pos)"
+        @open-detail="(id) => emit('openDetail', id)"
       />
     </div>
   </div>

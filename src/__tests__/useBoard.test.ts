@@ -31,7 +31,7 @@ describe('useBoard', () => {
     for (const key of Object.keys(storage)) delete storage[key]
   })
 
-  it('starts with empty state', () => {
+  it('starts with empty state when no roomId', () => {
     const roomId = ref('')
     const board = useBoard(roomId)
     expect(board.tasks.value).toEqual([])
@@ -39,12 +39,15 @@ describe('useBoard', () => {
     expect(board.dependencies.value).toEqual([])
   })
 
-  it('initializes when roomId is set', async () => {
+  it('initializes 10 scopes when roomId is set', async () => {
     const roomId = ref('init-room')
     const board = useBoard(roomId)
     await nextTick()
     await nextTick()
     expect(board.tasks.value).toEqual([])
+    expect(board.scopes.value).toHaveLength(10)
+    expect(board.scopes.value.every(s => s.name === '')).toBe(true)
+    expect(board.scopes.value.every(s => s.risky === false)).toBe(true)
   })
 
   it('adds tasks to the dump', async () => {
@@ -60,24 +63,6 @@ describe('useBoard', () => {
     expect(board.tasks.value[0].scopeId).toBeNull()
   })
 
-  it('adds scopes up to max 10', async () => {
-    const roomId = ref('max-scopes-room')
-    const board = useBoard(roomId)
-    await nextTick()
-    await nextTick()
-
-    for (let i = 0; i < 10; i++) {
-      const scope = board.addScope()
-      expect(scope).not.toBeNull()
-    }
-    await nextTick()
-    expect(board.scopes.value).toHaveLength(10)
-
-    const extra = board.addScope()
-    expect(extra).toBeNull()
-    expect(board.scopes.value).toHaveLength(10)
-  })
-
   it('moves tasks between dump and scopes', async () => {
     const roomId = ref('move-room')
     const board = useBoard(roomId)
@@ -88,11 +73,10 @@ describe('useBoard', () => {
     await nextTick()
     const taskId = board.tasks.value[0].id
 
-    const scope = board.addScope()!
+    const scopeId = board.scopes.value[0].id
+    board.moveTask(taskId, scopeId)
     await nextTick()
-    board.moveTask(taskId, scope.id)
-    await nextTick()
-    expect(board.tasks.value[0].scopeId).toBe(scope.id)
+    expect(board.tasks.value[0].scopeId).toBe(scopeId)
 
     board.moveTask(taskId, null)
     await nextTick()
@@ -105,15 +89,14 @@ describe('useBoard', () => {
     await nextTick()
     await nextTick()
 
-    const scope = board.addScope()!
-    await nextTick()
+    const scopeId = board.scopes.value[0].id
     expect(board.scopes.value[0].risky).toBe(false)
 
-    board.toggleRisk(scope.id)
+    board.toggleRisk(scopeId)
     await nextTick()
     expect(board.scopes.value[0].risky).toBe(true)
 
-    board.toggleRisk(scope.id)
+    board.toggleRisk(scopeId)
     await nextTick()
     expect(board.scopes.value[0].risky).toBe(false)
   })
@@ -124,11 +107,10 @@ describe('useBoard', () => {
     await nextTick()
     await nextTick()
 
-    const scope = board.addScope()!
-    await nextTick()
+    const scopeId = board.scopes.value[0].id
     expect(board.scopes.value[0].name).toBe('')
 
-    board.renameScope(scope.id, 'Auth Flow')
+    board.renameScope(scopeId, 'Auth Flow')
     await nextTick()
     expect(board.scopes.value[0].name).toBe('Auth Flow')
   })
@@ -139,25 +121,24 @@ describe('useBoard', () => {
     await nextTick()
     await nextTick()
 
-    const s1 = board.addScope()!
-    const s2 = board.addScope()!
-    await nextTick()
+    const s1Id = board.scopes.value[0].id
+    const s2Id = board.scopes.value[1].id
 
-    board.addDependency(s1.id, s2.id)
+    board.addDependency(s1Id, s2Id)
     await nextTick()
     expect(board.dependencies.value).toHaveLength(1)
 
     // No duplicates
-    board.addDependency(s1.id, s2.id)
+    board.addDependency(s1Id, s2Id)
     await nextTick()
     expect(board.dependencies.value).toHaveLength(1)
 
     // No self-dependency
-    board.addDependency(s1.id, s1.id)
+    board.addDependency(s1Id, s1Id)
     await nextTick()
     expect(board.dependencies.value).toHaveLength(1)
 
-    board.removeDependency(s1.id, s2.id)
+    board.removeDependency(s1Id, s2Id)
     await nextTick()
     expect(board.dependencies.value).toHaveLength(0)
   })
@@ -191,16 +172,29 @@ describe('useBoard', () => {
     await nextTick()
     const taskId = board.tasks.value[0].id
 
-    const scope = board.addScope()!
+    const scopeId = board.scopes.value[0].id
+    board.moveTask(taskId, scopeId)
     await nextTick()
-    board.moveTask(taskId, scope.id)
-    await nextTick()
-    expect(board.tasks.value[0].scopeId).toBe(scope.id)
+    expect(board.tasks.value[0].scopeId).toBe(scopeId)
 
-    board.deleteScope(scope.id)
+    board.deleteScope(scopeId)
     await nextTick()
-    expect(board.scopes.value).toHaveLength(0)
+    expect(board.scopes.value).toHaveLength(9)
     expect(board.tasks.value[0].scopeId).toBeNull()
+  })
+
+  it('adds tasks directly to a scope', async () => {
+    const roomId = ref('scope-add-room')
+    const board = useBoard(roomId)
+    await nextTick()
+    await nextTick()
+
+    const scopeId = board.scopes.value[0].id
+    board.addTask('Scoped task', scopeId)
+    await nextTick()
+    expect(board.tasks.value).toHaveLength(1)
+    expect(board.tasks.value[0].scopeId).toBe(scopeId)
+    expect(board.tasks.value[0].text).toBe('Scoped task')
   })
 
   it('persists Yjs state to localStorage', async () => {
@@ -212,10 +206,19 @@ describe('useBoard', () => {
     board.addTask('Persistent task')
     await nextTick()
 
-    // Should have saved binary Yjs state (base64 encoded)
     const saved = storage['kickoff-persist-room']
     expect(saved).toBeDefined()
     expect(typeof saved).toBe('string')
     expect(saved.length).toBeGreaterThan(0)
+  })
+
+  it('exposes getYDoc function', async () => {
+    const roomId = ref('ydoc-room')
+    const board = useBoard(roomId)
+    await nextTick()
+    await nextTick()
+
+    const doc = board.getYDoc()
+    expect(doc).not.toBeNull()
   })
 })

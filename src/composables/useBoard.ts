@@ -75,6 +75,15 @@ export function useBoard(roomId: Ref<string>) {
     yDeps.observe(syncFromYjs)
     syncFromYjs()
 
+    // Ensure exactly 10 scope dropzones exist
+    if (yScopes.length === 0) {
+      ydoc.transact(() => {
+        for (let i = 0; i < MAX_SCOPES; i++) {
+          yScopes!.push([{ id: uid(), name: '', risky: false }])
+        }
+      })
+    }
+
     provider = new WebrtcProvider(`kickoff-${roomId.value}`, ydoc, {
       signaling: ['wss://signaling.yjs.dev'],
     })
@@ -175,14 +184,6 @@ export function useBoard(roomId: Ref<string>) {
   }
 
   // --- Scope operations ---
-
-  function addScope(): Scope | null {
-    if (!yScopes) return null
-    if (yScopes.length >= MAX_SCOPES) return null
-    const scope: Scope = { id: uid(), name: '', risky: false }
-    yScopes.push([scope])
-    return scope
-  }
 
   function renameScope(scopeId: string, name: string) {
     if (!yScopes || !ydoc) return
@@ -290,19 +291,23 @@ export function useBoard(roomId: Ref<string>) {
     return provider
   }
 
+  function getYDoc() {
+    return ydoc
+  }
+
   return {
     tasks,
     scopes,
     dependencies,
     peerCount,
     getProvider,
+    getYDoc,
     addTask,
     updateTaskText,
     moveTask,
     reorderTask,
     deleteTask,
     nestTask,
-    addScope,
     renameScope,
     toggleRisk,
     deleteScope,

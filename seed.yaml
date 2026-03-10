@@ -12,6 +12,10 @@ constraints:
   - No progress tracking — purely a planning tool
   - Exactly 10 scope dropzones visible on board load (no dynamic creation)
   - No authentication required
+  - ProseMark for rich text markdown editing in task details
+  - Yjs-backed collaborative editing of task detail text
+  - Theme system with light, dark, and auto modes (auto follows OS preference via prefers-color-scheme)
+  - Theme preference persisted to localStorage
 
 acceptance_criteria:
   - Board initializes with exactly 10 empty scope dropzones visible immediately
@@ -28,7 +32,15 @@ acceptance_criteria:
   - Board state auto-saves to localStorage so refreshing doesn't lose work
   - Users can re-order tasks within the dump column and within scope boxes via drag-and-drop
   - All connected users' mouse cursors are visible in real-time on the board
+  - Each task has a detail icon/button that opens a right-side drawer panel
+  - The detail panel contains a ProseMark markdown editor for notes, acceptance criteria, testing instructions, etc.
+  - Clicking anywhere in the detail drawer body focuses the editor for immediate editing
+  - Task detail text is backed by Yjs Y.Text for real-time collaborative editing between multiple users
   - The app deploys as a static site with zero server infrastructure
+  - Users can switch between light, dark, and auto theme modes via a toggle in the UI
+  - Auto mode follows the OS/browser color scheme preference (prefers-color-scheme)
+  - Theme choice persists across page reloads via localStorage
+  - All board elements (dump column, scope boxes, task items, detail drawer, arrows) respect the active theme
 
 ontology_schema:
   name: KickoffBoard
@@ -91,6 +103,18 @@ ontology_schema:
     - name: toScopeId
       type: string
       description: The scope that depends on the from scope
+    - name: taskDetails
+      type: Y.Text
+      description: Rich text content for task details (acceptance criteria, test instructions, notes) — backed by Yjs Y.Text for collaborative editing
+    - name: selectedTaskId
+      type: string|null
+      description: The currently selected task whose detail panel is open (local UI state, not synced)
+    - name: theme
+      type: string
+      description: "Active theme mode: 'light', 'dark', or 'auto' (local UI state, persisted to localStorage, not synced)"
+    - name: resolvedTheme
+      type: string
+      description: "The effective theme after resolving auto mode: always 'light' or 'dark' (derived from OS preference when theme is 'auto')"
 
 evaluation_principles:
   - name: collaboration_fidelity
@@ -103,14 +127,17 @@ evaluation_principles:
     description: Drag-and-drop from dump to scopes is smooth, intuitive, and works on desktop browsers
     weight: 0.20
   - name: visual_clarity
-    description: Board layout — dump column left, 10 scope dropzones in grid right, arrows visible
+    description: Board layout — dump column left, 10 scope dropzones in grid right, arrows visible; both light and dark themes maintain clear contrast and readability
     weight: 0.15
   - name: nesting_usability
     description: Creating, viewing, and collapsing nested subtasks feels natural and non-disruptive
+    weight: 0.05
+  - name: detail_editing
+    description: Task detail panel opens smoothly, ProseMark markdown editor fills full drawer body, collaborative edits sync in real-time
     weight: 0.10
   - name: zero_ops
     description: Deploys as a static site with no server, no database, no ongoing costs
-    weight: 0.10
+    weight: 0.05
 
 exit_conditions:
   - name: core_complete
@@ -124,7 +151,7 @@ exit_conditions:
     criteria: "npm run build produces a dist/ folder that serves correctly on a static host"
 
 metadata:
-  version: 2.0.0
-  created: "2026-03-10T08:11:00-04:00"
-  ambiguity_score: 0.10
-  source: ouroboros-seed-refinement
+  version: 3.1.0
+  created: "2026-03-10T08:15:00-04:00"
+  ambiguity_score: 0.08
+  source: ouroboros-interview-plugin-fallback

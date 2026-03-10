@@ -6,6 +6,12 @@ declare module '*.vue' {
   export default component
 }
 
+declare module 'y-codemirror.next' {
+  import type { Extension } from '@codemirror/state'
+  import type { Text } from 'yjs'
+  export function yCollab(yText: Text, awareness?: any, options?: { undoManager?: any }): Extension
+}
+
 declare module 'y-webrtc' {
   import { Doc } from 'yjs'
   export class WebrtcProvider {
