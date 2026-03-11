@@ -10,6 +10,12 @@ export interface Scope {
   risky: boolean
 }
 
+export interface Dependency {
+  id: string
+  fromScopeId: string
+  toScopeId: string
+}
+
 export interface Board {
   tasks: Task[]
   scopes: Scope[]

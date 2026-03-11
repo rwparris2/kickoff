@@ -1,7 +1,7 @@
 import { ref, watch, onUnmounted, type Ref } from 'vue'
 import * as Y from 'yjs'
 import { WebrtcProvider } from 'y-webrtc'
-import type { Task, Scope } from '@/types'
+import type { Task, Scope, Dependency } from '@/types'
 
 const MAX_SCOPES = 10
 
@@ -29,19 +29,22 @@ function fromBase64(str: string): Uint8Array {
 export function useBoard(roomId: Ref<string>) {
   const tasks = ref<Task[]>([])
   const scopes = ref<Scope[]>([])
+  const dependencies = ref<Dependency[]>([])
   const peerCount = ref(0)
 
   let ydoc: Y.Doc | null = null
   let provider: WebrtcProvider | null = null
   let yTasks: Y.Array<any> | null = null
   let yScopes: Y.Array<any> | null = null
+  let yDeps: Y.Array<any> | null = null
 
   const STORAGE_KEY = () => `kickoff-${roomId.value}`
 
   function syncFromYjs() {
-    if (!yTasks || !yScopes || !ydoc) return
+    if (!yTasks || !yScopes || !yDeps || !ydoc) return
     tasks.value = yTasks.toArray()
     scopes.value = yScopes.toArray()
+    dependencies.value = yDeps.toArray()
     // Persist Yjs binary state (preserves internal IDs for proper CRDT merge)
     if (roomId.value) {
       const state = Y.encodeStateAsUpdate(ydoc)
@@ -56,6 +59,7 @@ export function useBoard(roomId: Ref<string>) {
     ydoc = new Y.Doc()
     yTasks = ydoc.getArray('tasks')
     yScopes = ydoc.getArray('scopes')
+    yDeps = ydoc.getArray('dependencies')
 
     // Restore Yjs binary state from localStorage (preserves CRDT IDs)
     const saved = localStorage.getItem(STORAGE_KEY())
@@ -68,6 +72,7 @@ export function useBoard(roomId: Ref<string>) {
 
     yTasks.observe(syncFromYjs)
     yScopes.observe(syncFromYjs)
+    yDeps.observe(syncFromYjs)
     syncFromYjs()
 
     // Ensure exactly 10 scope dropzones exist
@@ -96,6 +101,7 @@ export function useBoard(roomId: Ref<string>) {
     ydoc = null
     yTasks = null
     yScopes = null
+    yDeps = null
   }
 
   watch(roomId, (val) => {
@@ -198,7 +204,43 @@ export function useBoard(roomId: Ref<string>) {
           break
         }
       }
+      if (yDeps) {
+        for (let i = yDeps.length - 1; i >= 0; i--) {
+          const d = yDeps.get(i)
+          if (d.fromScopeId === scopeId || d.toScopeId === scopeId) {
+            yDeps.delete(i, 1)
+          }
+        }
+      }
     })
+  }
+
+  // --- Dependency operations ---
+
+  function addDependency(fromScopeId: string, toScopeId: string) {
+    if (!yDeps || !ydoc) return
+    if (fromScopeId === toScopeId) return
+    const existing = yDeps.toArray()
+    if (existing.some(d => d.fromScopeId === fromScopeId && d.toScopeId === toScopeId)) return
+    const dep: Dependency = { id: uid(), fromScopeId, toScopeId }
+    yDeps.push([dep])
+  }
+
+  function removeDependency(depId: string) {
+    if (!yDeps || !ydoc) return
+    ydoc.transact(() => {
+      for (let i = 0; i < yDeps!.length; i++) {
+        if (yDeps!.get(i).id === depId) {
+          yDeps!.delete(i, 1)
+          break
+        }
+      }
+    })
+  }
+
+  function addScope() {
+    if (!yScopes || !ydoc) return
+    yScopes.push([{ id: uid(), name: '', risky: false }])
   }
 
   function reorderTasks(scopeId: string | null, orderedIds: string[]) {
@@ -419,6 +461,7 @@ export function useBoard(roomId: Ref<string>) {
   return {
     tasks,
     scopes,
+    dependencies,
     peerCount,
     getProvider,
     getYDoc,
@@ -431,6 +474,9 @@ export function useBoard(roomId: Ref<string>) {
     renameScope,
     toggleRisk,
     deleteScope,
+    addDependency,
+    removeDependency,
+    addScope,
     seedDemo,
   }
 }

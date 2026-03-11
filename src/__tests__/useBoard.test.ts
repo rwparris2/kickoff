@@ -179,6 +179,83 @@ describe('useBoard', () => {
     expect(saved.length).toBeGreaterThan(0)
   })
 
+  it('adds a dependency between scopes', async () => {
+    const roomId = ref('dep-add-room')
+    const board = useBoard(roomId)
+    await nextTick(); await nextTick()
+    const s0 = board.scopes.value[0].id
+    const s1 = board.scopes.value[1].id
+    board.addDependency(s0, s1)
+    await nextTick()
+    expect(board.dependencies.value).toHaveLength(1)
+    expect(board.dependencies.value[0].fromScopeId).toBe(s0)
+    expect(board.dependencies.value[0].toScopeId).toBe(s1)
+  })
+
+  it('prevents duplicate dependencies', async () => {
+    const roomId = ref('dep-dup-room')
+    const board = useBoard(roomId)
+    await nextTick(); await nextTick()
+    const s0 = board.scopes.value[0].id
+    const s1 = board.scopes.value[1].id
+    board.addDependency(s0, s1)
+    board.addDependency(s0, s1)
+    await nextTick()
+    expect(board.dependencies.value).toHaveLength(1)
+  })
+
+  it('prevents self-referencing dependencies', async () => {
+    const roomId = ref('dep-self-room')
+    const board = useBoard(roomId)
+    await nextTick(); await nextTick()
+    const s0 = board.scopes.value[0].id
+    board.addDependency(s0, s0)
+    await nextTick()
+    expect(board.dependencies.value).toHaveLength(0)
+  })
+
+  it('removes a dependency', async () => {
+    const roomId = ref('dep-del-room')
+    const board = useBoard(roomId)
+    await nextTick(); await nextTick()
+    const s0 = board.scopes.value[0].id
+    const s1 = board.scopes.value[1].id
+    board.addDependency(s0, s1)
+    await nextTick()
+    const depId = board.dependencies.value[0].id
+    board.removeDependency(depId)
+    await nextTick()
+    expect(board.dependencies.value).toHaveLength(0)
+  })
+
+  it('deleting a scope removes its dependencies', async () => {
+    const roomId = ref('dep-cascade-room')
+    const board = useBoard(roomId)
+    await nextTick(); await nextTick()
+    const s0 = board.scopes.value[0].id
+    const s1 = board.scopes.value[1].id
+    const s2 = board.scopes.value[2].id
+    board.addDependency(s0, s1)
+    board.addDependency(s2, s0)
+    await nextTick()
+    expect(board.dependencies.value).toHaveLength(2)
+    board.deleteScope(s0)
+    await nextTick()
+    expect(board.dependencies.value).toHaveLength(0)
+  })
+
+  it('adds a new scope beyond initial 10', async () => {
+    const roomId = ref('add-scope-room')
+    const board = useBoard(roomId)
+    await nextTick(); await nextTick()
+    expect(board.scopes.value).toHaveLength(10)
+    board.addScope()
+    await nextTick()
+    expect(board.scopes.value).toHaveLength(11)
+    expect(board.scopes.value[10].name).toBe('')
+    expect(board.scopes.value[10].risky).toBe(false)
+  })
+
   it('exposes getYDoc function', async () => {
     const roomId = ref('ydoc-room')
     const board = useBoard(roomId)
