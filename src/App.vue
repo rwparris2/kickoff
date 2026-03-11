@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, ref, watch, onMounted, onUnmounted } from 'vue'
 import { useRoom } from '@/composables/useRoom'
 import { useBoard } from '@/composables/useBoard'
 import { useCursors } from '@/composables/useCursors'
@@ -13,6 +13,7 @@ import DetailDrawer from '@/components/DetailDrawer.vue'
 import ThemeToggle from '@/components/ThemeToggle.vue'
 import PhaseStepper from '@/components/PhaseStepper.vue'
 import PhaseBar from '@/components/PhaseBar.vue'
+import DependencyArrows from '@/components/DependencyArrows.vue'
 
 const { roomId, shareUrl } = useRoom()
 const {
@@ -28,6 +29,9 @@ const {
   renameScope,
   toggleRisk,
   deleteScope,
+  addBlocker,
+  removeBlocker,
+  addScope,
   seedDemo,
 } = useBoard(roomId)
 
@@ -79,6 +83,29 @@ function copyShareUrl() {
   copied.value = true
   setTimeout(() => { copied.value = false }, 2000)
 }
+
+// --- Arrow drawing mode ---
+const drawingArrowFrom = ref<string | null>(null)
+const hoveredScopeId = ref<string | null>(null)
+const scopesAreaRef = ref<HTMLElement | null>(null)
+
+function onStartArrow(scopeId: string) {
+  drawingArrowFrom.value = drawingArrowFrom.value === scopeId ? null : scopeId
+}
+
+function onCompleteArrow(targetScopeId: string) {
+  if (drawingArrowFrom.value && drawingArrowFrom.value !== targetScopeId) {
+    addBlocker(targetScopeId, drawingArrowFrom.value)
+  }
+  drawingArrowFrom.value = null
+}
+
+function onArrowKeydown(e: KeyboardEvent) {
+  if (e.key === 'Escape') drawingArrowFrom.value = null
+}
+
+onMounted(() => document.addEventListener('keydown', onArrowKeydown))
+onUnmounted(() => document.removeEventListener('keydown', onArrowKeydown))
 </script>
 
 <template>
@@ -110,7 +137,7 @@ function copyShareUrl() {
         @reorder="onReorderDump"
         @open-detail="onOpenDetail"
       />
-      <div class="scopes-area">
+      <div class="scopes-area" ref="scopesAreaRef">
         <ScopeTargets v-if="phase === 'dump'" />
         <div class="scopes-grid">
           <ScopeBox
@@ -120,6 +147,7 @@ function copyShareUrl() {
             :tasks="scopeTasks(scope.id)"
             :scope-index="idx"
             :phase="phase"
+            :drawing-arrow-from="drawingArrowFrom"
             @rename="renameScope"
             @toggle-risk="toggleRisk"
             @delete="deleteScope"
@@ -128,8 +156,20 @@ function copyShareUrl() {
             @delete-task="deleteTask"
             @reorder="onReorderScope"
             @open-detail="onOpenDetail"
+            @start-arrow="onStartArrow"
+            @complete-arrow="onCompleteArrow"
+            @mouseenter="hoveredScopeId = scope.id"
+            @mouseleave="hoveredScopeId = null"
           />
+          <button class="add-scope-btn" @click="addScope">+ Add scope</button>
         </div>
+        <DependencyArrows
+          :scopes="scopes"
+          :hovered-scope-id="hoveredScopeId"
+          :phase="phase"
+          :container-ref="scopesAreaRef"
+          @remove-blocker="removeBlocker"
+        />
       </div>
     </div>
     <DetailDrawer
@@ -352,5 +392,21 @@ body {
 /* Dump input: blue border emphasis in dump phase */
 .board[data-phase="dump"] .dump-input {
   border-color: var(--accent);
+}
+
+/* Add scope button */
+.add-scope-btn {
+  min-height: 120px;
+  border: 2px dashed var(--border);
+  border-radius: 6px;
+  background: none;
+  color: var(--text-placeholder);
+  font-size: 14px;
+  cursor: pointer;
+  transition: border-color 0.15s, color 0.15s;
+}
+.add-scope-btn:hover {
+  border-color: var(--accent);
+  color: var(--accent);
 }
 </style>

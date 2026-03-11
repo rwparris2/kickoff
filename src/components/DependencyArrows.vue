@@ -1,11 +1,10 @@
 <script setup lang="ts">
 import { ref, computed, watch, onMounted, onUnmounted, nextTick } from 'vue'
-import type { Dependency, Scope, Phase } from '@/types'
+import type { Scope, Phase } from '@/types'
 
 const SCOPE_ACCENT_KEYS = ['blue','red','peach','mauve','teal','pink','yellow','flamingo','sapphire','green']
 
 const props = defineProps<{
-  dependencies: Dependency[]
   scopes: Scope[]
   hoveredScopeId: string | null
   phase: Phase
@@ -13,7 +12,7 @@ const props = defineProps<{
 }>()
 
 const emit = defineEmits<{
-  remove: [depId: string]
+  removeBlocker: [scopeId: string, blockerScopeId: string]
 }>()
 
 interface ScopeRect {
@@ -75,14 +74,13 @@ function cleanupObserver() {
 }
 
 watch(() => props.containerRef, () => setupObserver())
-watch(() => props.dependencies, () => recalcPositions(), { deep: true })
 watch(() => props.scopes, () => recalcPositions(), { deep: true })
 
 watch(() => props.phase, (newPhase) => {
   if (newPhase === 'sequence') {
     animating.value = true
-    // Reset after all animations complete
-    const totalTime = (props.dependencies.length * 100) + 500
+    const arrowCount = arrows.value.length
+    const totalTime = (arrowCount * 100) + 500
     setTimeout(() => { animating.value = false }, totalTime)
   }
 })
@@ -101,7 +99,8 @@ const scopeIndexMap = computed(() => {
 })
 
 interface ArrowData {
-  dep: Dependency
+  fromScopeId: string
+  toScopeId: string
   fromX: number
   fromY: number
   toX: number
@@ -114,16 +113,18 @@ interface ArrowData {
   midX: number
   midY: number
   accentKey: string
-  sourceIndex: number
+  key: string
 }
 
 const arrows = computed<ArrowData[]>(() => {
   const positions = scopePositions.value
-  return props.dependencies
-    .filter((dep) => positions.has(dep.fromScopeId) && positions.has(dep.toScopeId))
-    .map((dep) => {
-      const from = positions.get(dep.fromScopeId)!
-      const to = positions.get(dep.toScopeId)!
+  const result: ArrowData[] = []
+  for (const scope of props.scopes) {
+    if (!scope.blockedBy?.length) continue
+    for (const blockerId of scope.blockedBy) {
+      if (!positions.has(blockerId) || !positions.has(scope.id)) continue
+      const from = positions.get(blockerId)!
+      const to = positions.get(scope.id)!
 
       const fromX = from.x + from.width
       const fromY = from.y + from.height / 2
@@ -138,17 +139,23 @@ const arrows = computed<ArrowData[]>(() => {
 
       const path = `M ${fromX},${fromY} C ${cx1},${cy1} ${cx2},${cy2} ${toX},${toY}`
 
-      // Bezier midpoint at t=0.5
       const t = 0.5
       const mt = 1 - t
       const midX = mt*mt*mt*fromX + 3*mt*mt*t*cx1 + 3*mt*t*t*cx2 + t*t*t*toX
       const midY = mt*mt*mt*fromY + 3*mt*mt*t*cy1 + 3*mt*t*t*cy2 + t*t*t*toY
 
-      const sourceIndex = scopeIndexMap.value.get(dep.fromScopeId) ?? 0
-      const accentKey = SCOPE_ACCENT_KEYS[sourceIndex] || 'blue'
+      const sourceIndex = scopeIndexMap.value.get(blockerId) ?? 0
+      const accentKey = SCOPE_ACCENT_KEYS[sourceIndex % SCOPE_ACCENT_KEYS.length] || 'blue'
 
-      return { dep, fromX, fromY, toX, toY, cx1, cy1, cx2, cy2, path, midX, midY, accentKey, sourceIndex }
-    })
+      result.push({
+        fromScopeId: blockerId,
+        toScopeId: scope.id,
+        fromX, fromY, toX, toY, cx1, cy1, cx2, cy2, path, midX, midY, accentKey,
+        key: `${blockerId}-${scope.id}`,
+      })
+    }
+  }
+  return result
 })
 
 // Unique accent keys for marker definitions
@@ -160,7 +167,7 @@ const uniqueAccentKeys = computed(() => {
 
 function arrowStyle(arrow: ArrowData) {
   const hovered = props.hoveredScopeId
-  const isConnected = hovered && (arrow.dep.fromScopeId === hovered || arrow.dep.toScopeId === hovered)
+  const isConnected = hovered && (arrow.fromScopeId === hovered || arrow.toScopeId === hovered)
 
   if (hovered) {
     if (isConnected) {
@@ -212,7 +219,7 @@ function animationStyle(index: number) {
     </defs>
     <g
       v-for="(arrow, idx) in arrows"
-      :key="arrow.dep.id"
+      :key="arrow.key"
     >
       <!-- Invisible hit area -->
       <path
@@ -221,7 +228,7 @@ function animationStyle(index: number) {
         stroke="transparent"
         stroke-width="20"
         style="pointer-events: stroke; opacity: 0;"
-        @mouseenter="hoveredArrowId = arrow.dep.id"
+        @mouseenter="hoveredArrowId = arrow.key"
         @mouseleave="hoveredArrowId = null"
       />
       <!-- Visible arrow -->
@@ -239,7 +246,7 @@ function animationStyle(index: number) {
       />
       <!-- Delete button at midpoint -->
       <foreignObject
-        v-if="hoveredArrowId === arrow.dep.id"
+        v-if="hoveredArrowId === arrow.key"
         :x="arrow.midX - 6"
         :y="arrow.midY - 6"
         width="12"
@@ -248,7 +255,7 @@ function animationStyle(index: number) {
       >
         <button
           class="arrow-delete-btn"
-          @click="emit('remove', arrow.dep.id)"
+          @click="emit('removeBlocker', arrow.toScopeId, arrow.fromScopeId)"
           title="Remove dependency"
         >&times;</button>
       </foreignObject>

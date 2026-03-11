@@ -8,18 +8,12 @@ export interface Scope {
   id: string
   name: string
   risky: boolean
-}
-
-export interface Dependency {
-  id: string
-  fromScopeId: string
-  toScopeId: string
+  blockedBy: string[]
 }
 
 export interface Board {
   tasks: Task[]
   scopes: Scope[]
-  dependencies: Dependency[]
 }
 
 export type Phase = 'dump' | 'group' | 'name' | 'flag' | 'sequence'

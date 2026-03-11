@@ -179,69 +179,71 @@ describe('useBoard', () => {
     expect(saved.length).toBeGreaterThan(0)
   })
 
-  it('adds a dependency between scopes', async () => {
-    const roomId = ref('dep-add-room')
+  it('adds a blocker to a scope', async () => {
+    const roomId = ref('blocker-add-room')
     const board = useBoard(roomId)
     await nextTick(); await nextTick()
     const s0 = board.scopes.value[0].id
     const s1 = board.scopes.value[1].id
-    board.addDependency(s0, s1)
+    board.addBlocker(s1, s0) // s1 is blocked by s0
     await nextTick()
-    expect(board.dependencies.value).toHaveLength(1)
-    expect(board.dependencies.value[0].fromScopeId).toBe(s0)
-    expect(board.dependencies.value[0].toScopeId).toBe(s1)
+    expect(board.scopes.value[1].blockedBy).toEqual([s0])
   })
 
-  it('prevents duplicate dependencies', async () => {
-    const roomId = ref('dep-dup-room')
+  it('prevents duplicate blockers', async () => {
+    const roomId = ref('blocker-dup-room')
     const board = useBoard(roomId)
     await nextTick(); await nextTick()
     const s0 = board.scopes.value[0].id
     const s1 = board.scopes.value[1].id
-    board.addDependency(s0, s1)
-    board.addDependency(s0, s1)
+    board.addBlocker(s1, s0)
+    board.addBlocker(s1, s0)
     await nextTick()
-    expect(board.dependencies.value).toHaveLength(1)
+    expect(board.scopes.value[1].blockedBy).toEqual([s0])
   })
 
-  it('prevents self-referencing dependencies', async () => {
-    const roomId = ref('dep-self-room')
+  it('prevents self-blocking', async () => {
+    const roomId = ref('blocker-self-room')
     const board = useBoard(roomId)
     await nextTick(); await nextTick()
     const s0 = board.scopes.value[0].id
-    board.addDependency(s0, s0)
+    board.addBlocker(s0, s0)
     await nextTick()
-    expect(board.dependencies.value).toHaveLength(0)
+    expect(board.scopes.value[0].blockedBy).toEqual([])
   })
 
-  it('removes a dependency', async () => {
-    const roomId = ref('dep-del-room')
+  it('removes a blocker from a scope', async () => {
+    const roomId = ref('blocker-del-room')
     const board = useBoard(roomId)
     await nextTick(); await nextTick()
     const s0 = board.scopes.value[0].id
     const s1 = board.scopes.value[1].id
-    board.addDependency(s0, s1)
+    board.addBlocker(s1, s0)
     await nextTick()
-    const depId = board.dependencies.value[0].id
-    board.removeDependency(depId)
+    board.removeBlocker(s1, s0)
     await nextTick()
-    expect(board.dependencies.value).toHaveLength(0)
+    expect(board.scopes.value[1].blockedBy).toEqual([])
   })
 
-  it('deleting a scope removes its dependencies', async () => {
-    const roomId = ref('dep-cascade-room')
+  it('deleting a scope removes it from other scopes blockedBy', async () => {
+    const roomId = ref('blocker-cascade-room')
     const board = useBoard(roomId)
     await nextTick(); await nextTick()
     const s0 = board.scopes.value[0].id
     const s1 = board.scopes.value[1].id
     const s2 = board.scopes.value[2].id
-    board.addDependency(s0, s1)
-    board.addDependency(s2, s0)
+    board.addBlocker(s1, s0) // s1 blocked by s0
+    board.addBlocker(s2, s0) // s2 blocked by s0
     await nextTick()
-    expect(board.dependencies.value).toHaveLength(2)
+    expect(board.scopes.value[1].blockedBy).toEqual([s0])
+    expect(board.scopes.value[2].blockedBy).toEqual([s0])
     board.deleteScope(s0)
     await nextTick()
-    expect(board.dependencies.value).toHaveLength(0)
+    // s0 is gone, s1 and s2 shifted — find them by id
+    const s1scope = board.scopes.value.find(s => s.id === s1)
+    const s2scope = board.scopes.value.find(s => s.id === s2)
+    expect(s1scope?.blockedBy).toEqual([])
+    expect(s2scope?.blockedBy).toEqual([])
   })
 
   it('adds a new scope beyond initial 10', async () => {
@@ -254,6 +256,7 @@ describe('useBoard', () => {
     expect(board.scopes.value).toHaveLength(11)
     expect(board.scopes.value[10].name).toBe('')
     expect(board.scopes.value[10].risky).toBe(false)
+    expect(board.scopes.value[10].blockedBy).toEqual([])
   })
 
   it('exposes getYDoc function', async () => {

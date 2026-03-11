@@ -10,6 +10,7 @@ const props = defineProps<{
   tasks: Task[]
   scopeIndex: number
   phase: Phase
+  drawingArrowFrom: string | null
 }>()
 
 const emit = defineEmits<{
@@ -21,6 +22,8 @@ const emit = defineEmits<{
   deleteTask: [taskId: string]
   openDetail: [taskId: string]
   reorder: [scopeId: string, orderedIds: string[]]
+  startArrow: [scopeId: string]
+  completeArrow: [targetScopeId: string]
 }>()
 
 const SCOPE_ACCENT_KEYS = ['blue','red','peach','mauve','teal','pink','yellow','flamingo','sapphire','green']
@@ -106,8 +109,13 @@ const displayName = computed(() => props.scope.name || '')
 <template>
   <div
     class="scope-box"
-    :class="{ 'risky': scope.risky }"
+    :class="{
+      'risky': scope.risky,
+      'arrow-target': drawingArrowFrom && drawingArrowFrom !== scope.id,
+      'arrow-source': drawingArrowFrom === scope.id,
+    }"
     :data-scope-id="scope.id"
+    @click="drawingArrowFrom && drawingArrowFrom !== scope.id ? emit('completeArrow', scope.id) : undefined"
   >
     <div class="scope-header">
       <span class="scope-number">{{ scopeIndex + 1 }}</span>
@@ -123,6 +131,12 @@ const displayName = computed(() => props.scope.name || '')
       />
       <div class="scope-actions">
         <span class="scope-color-dot" :style="{ background: `var(--${accentKey})` }" />
+        <button
+          class="arrow-btn"
+          :class="{ active: drawingArrowFrom === scope.id }"
+          @click.stop="emit('startArrow', scope.id)"
+          title="Draw dependency arrow from this scope"
+        >→</button>
         <button
           class="risk-btn"
           :class="{ active: scope.risky }"
@@ -234,8 +248,20 @@ const displayName = computed(() => props.scope.name || '')
 .risk-btn.active {
   color: var(--danger) !important;
 }
+.arrow-btn.active {
+  color: var(--accent) !important;
+  background: var(--bg-accent);
+}
 .delete-btn:hover {
   color: var(--danger) !important;
+}
+.scope-box.arrow-target {
+  border-color: var(--accent);
+  cursor: crosshair;
+}
+.scope-box.arrow-source {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent-bg);
 }
 .scope-tasks {
   flex: 1;

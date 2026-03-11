@@ -1,7 +1,7 @@
 import { ref, watch, onUnmounted, type Ref } from 'vue'
 import * as Y from 'yjs'
 import { WebrtcProvider } from 'y-webrtc'
-import type { Task, Scope, Dependency } from '@/types'
+import type { Task, Scope } from '@/types'
 
 const MAX_SCOPES = 10
 
@@ -29,22 +29,19 @@ function fromBase64(str: string): Uint8Array {
 export function useBoard(roomId: Ref<string>) {
   const tasks = ref<Task[]>([])
   const scopes = ref<Scope[]>([])
-  const dependencies = ref<Dependency[]>([])
   const peerCount = ref(0)
 
   let ydoc: Y.Doc | null = null
   let provider: WebrtcProvider | null = null
   let yTasks: Y.Array<any> | null = null
   let yScopes: Y.Array<any> | null = null
-  let yDeps: Y.Array<any> | null = null
 
   const STORAGE_KEY = () => `kickoff-${roomId.value}`
 
   function syncFromYjs() {
-    if (!yTasks || !yScopes || !yDeps || !ydoc) return
+    if (!yTasks || !yScopes || !ydoc) return
     tasks.value = yTasks.toArray()
     scopes.value = yScopes.toArray()
-    dependencies.value = yDeps.toArray()
     // Persist Yjs binary state (preserves internal IDs for proper CRDT merge)
     if (roomId.value) {
       const state = Y.encodeStateAsUpdate(ydoc)
@@ -59,7 +56,6 @@ export function useBoard(roomId: Ref<string>) {
     ydoc = new Y.Doc()
     yTasks = ydoc.getArray('tasks')
     yScopes = ydoc.getArray('scopes')
-    yDeps = ydoc.getArray('dependencies')
 
     // Restore Yjs binary state from localStorage (preserves CRDT IDs)
     const saved = localStorage.getItem(STORAGE_KEY())
@@ -72,14 +68,13 @@ export function useBoard(roomId: Ref<string>) {
 
     yTasks.observe(syncFromYjs)
     yScopes.observe(syncFromYjs)
-    yDeps.observe(syncFromYjs)
     syncFromYjs()
 
     // Ensure exactly 10 scope dropzones exist
     if (yScopes.length === 0) {
       ydoc.transact(() => {
         for (let i = 0; i < MAX_SCOPES; i++) {
-          yScopes!.push([{ id: uid(), name: '', risky: false }])
+          yScopes!.push([{ id: uid(), name: '', risky: false, blockedBy: [] }])
         }
       })
     }
@@ -101,7 +96,6 @@ export function useBoard(roomId: Ref<string>) {
     ydoc = null
     yTasks = null
     yScopes = null
-    yDeps = null
   }
 
   watch(roomId, (val) => {
@@ -204,36 +198,44 @@ export function useBoard(roomId: Ref<string>) {
           break
         }
       }
-      if (yDeps) {
-        for (let i = yDeps.length - 1; i >= 0; i--) {
-          const d = yDeps.get(i)
-          if (d.fromScopeId === scopeId || d.toScopeId === scopeId) {
-            yDeps.delete(i, 1)
-          }
+      // Remove this scope from any other scope's blockedBy
+      for (let i = 0; i < yScopes!.length; i++) {
+        const s = yScopes!.get(i)
+        if (s.blockedBy?.includes(scopeId)) {
+          yScopes!.delete(i, 1)
+          yScopes!.insert(i, [{ ...s, blockedBy: s.blockedBy.filter((id: string) => id !== scopeId) }])
         }
       }
     })
   }
 
-  // --- Dependency operations ---
+  // --- Dependency operations (blockedBy on scope) ---
 
-  function addDependency(fromScopeId: string, toScopeId: string) {
-    if (!yDeps || !ydoc) return
-    if (fromScopeId === toScopeId) return
+  function addBlocker(scopeId: string, blockerScopeId: string) {
+    if (!yScopes || !ydoc) return
+    if (scopeId === blockerScopeId) return
     ydoc.transact(() => {
-      const existing = yDeps!.toArray()
-      if (existing.some(d => d.fromScopeId === fromScopeId && d.toScopeId === toScopeId)) return
-      const dep: Dependency = { id: uid(), fromScopeId, toScopeId }
-      yDeps!.push([dep])
+      for (let i = 0; i < yScopes!.length; i++) {
+        const s = yScopes!.get(i)
+        if (s.id === scopeId) {
+          const blockedBy = s.blockedBy || []
+          if (blockedBy.includes(blockerScopeId)) return
+          yScopes!.delete(i, 1)
+          yScopes!.insert(i, [{ ...s, blockedBy: [...blockedBy, blockerScopeId] }])
+          break
+        }
+      }
     })
   }
 
-  function removeDependency(depId: string) {
-    if (!yDeps || !ydoc) return
+  function removeBlocker(scopeId: string, blockerScopeId: string) {
+    if (!yScopes || !ydoc) return
     ydoc.transact(() => {
-      for (let i = 0; i < yDeps!.length; i++) {
-        if (yDeps!.get(i).id === depId) {
-          yDeps!.delete(i, 1)
+      for (let i = 0; i < yScopes!.length; i++) {
+        const s = yScopes!.get(i)
+        if (s.id === scopeId) {
+          yScopes!.delete(i, 1)
+          yScopes!.insert(i, [{ ...s, blockedBy: (s.blockedBy || []).filter((id: string) => id !== blockerScopeId) }])
           break
         }
       }
@@ -243,7 +245,7 @@ export function useBoard(roomId: Ref<string>) {
   function addScope() {
     if (!yScopes || !ydoc) return
     ydoc.transact(() => {
-      yScopes!.push([{ id: uid(), name: '', risky: false }])
+      yScopes!.push([{ id: uid(), name: '', risky: false, blockedBy: [] }])
     })
   }
 
@@ -314,10 +316,30 @@ export function useBoard(roomId: Ref<string>) {
         'Final Assembly',
         'Testing & QA',
       ]
+      // blockedBy per scope index: Engine blocked by Frame, Fuel blocked by Engine, etc.
+      const blockedByMap: Record<number, number[]> = {
+        1: [0],       // Engine blocked by Frame
+        2: [1],       // Fuel blocked by Engine
+        4: [0],       // Suspension blocked by Frame
+        6: [1],       // Drivetrain blocked by Engine
+        8: [3, 5, 7], // Final Assembly blocked by Electrical, Brakes, Body
+        9: [8],       // Testing blocked by Final Assembly
+      }
       for (let i = 0; i < yScopes!.length && i < scopeNames.length; i++) {
         const s = yScopes!.get(i)
+        const blockerIndices = blockedByMap[i] || []
         yScopes!.delete(i, 1)
-        yScopes!.insert(i, [{ ...s, name: scopeNames[i], risky: i === 1 || i === 3 }])
+        yScopes!.insert(i, [{ ...s, name: scopeNames[i], risky: i === 1 || i === 3, blockedBy: [] }])
+        // blockedBy IDs will be set after all scopes are named (need stable IDs)
+      }
+
+      // Now set blockedBy using actual scope IDs
+      for (const [depIdx, blockerIndices] of Object.entries(blockedByMap)) {
+        const idx = Number(depIdx)
+        const s = yScopes!.get(idx)
+        const blockerIds = blockerIndices.map((bi: number) => yScopes!.get(bi).id)
+        yScopes!.delete(idx, 1)
+        yScopes!.insert(idx, [{ ...s, blockedBy: blockerIds }])
       }
 
       const scopeIds = Array.from({ length: yScopes!.length }, (_, i) => yScopes!.get(i).id)
@@ -465,7 +487,6 @@ export function useBoard(roomId: Ref<string>) {
   return {
     tasks,
     scopes,
-    dependencies,
     peerCount,
     getProvider,
     getYDoc,
@@ -478,8 +499,8 @@ export function useBoard(roomId: Ref<string>) {
     renameScope,
     toggleRisk,
     deleteScope,
-    addDependency,
-    removeDependency,
+    addBlocker,
+    removeBlocker,
     addScope,
     seedDemo,
   }
