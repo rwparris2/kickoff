@@ -20,6 +20,8 @@ interface ScopeRect {
   y: number
   width: number
   height: number
+  arrowBtnX: number
+  arrowBtnY: number
 }
 
 const scopePositions = ref<Map<string, ScopeRect>>(new Map())
@@ -42,11 +44,18 @@ function recalcPositions() {
       const id = el.dataset.scopeId
       if (!id) return
       const rect = el.getBoundingClientRect()
+      // Find the arrow button inside this scope for origin point
+      const arrowBtn = el.querySelector<HTMLElement>('.arrow-btn')
+      const btnRect = arrowBtn?.getBoundingClientRect()
+      const btnCenterX = btnRect ? (btnRect.left + btnRect.width / 2) - containerRect.left : (rect.left + rect.width) - containerRect.left
+      const btnCenterY = btnRect ? (btnRect.top + btnRect.height / 2) - containerRect.top : (rect.top + rect.height / 2) - containerRect.top
       map.set(id, {
         x: rect.left - containerRect.left,
         y: rect.top - containerRect.top,
         width: rect.width,
         height: rect.height,
+        arrowBtnX: btnCenterX,
+        arrowBtnY: btnCenterY,
       })
     })
     scopePositions.value = map
@@ -126,52 +135,32 @@ const arrows = computed<ArrowData[]>(() => {
       const from = positions.get(blockerId)!
       const to = positions.get(scope.id)!
 
-      // Pick connection edges based on relative position
-      const fromCenterX = from.x + from.width / 2
-      const fromCenterY = from.y + from.height / 2
+      // Arrow originates from the arrow button (→) of the source scope
+      const fromX = from.arrowBtnX
+      const fromY = from.arrowBtnY
+
+      // Arrow points to the nearest edge of the target scope
       const toCenterX = to.x + to.width / 2
       const toCenterY = to.y + to.height / 2
-      const rawDx = toCenterX - fromCenterX
-      const rawDy = toCenterY - fromCenterY
+      const rawDx = toCenterX - fromX
+      const rawDy = toCenterY - fromY
 
-      let fromX: number, fromY: number, toX: number, toY: number
+      let toX: number, toY: number
       let cx1: number, cy1: number, cx2: number, cy2: number
 
       if (Math.abs(rawDx) > Math.abs(rawDy)) {
-        // Horizontal: exit right/left edges
-        if (rawDx > 0) {
-          // Target is to the right
-          fromX = from.x + from.width
-          fromY = fromCenterY
-          toX = to.x
-          toY = toCenterY
-        } else {
-          // Target is to the left
-          fromX = from.x
-          fromY = fromCenterY
-          toX = to.x + to.width
-          toY = toCenterY
-        }
+        // Target is mostly horizontal
+        toX = rawDx > 0 ? to.x : to.x + to.width
+        toY = toCenterY
         const dx = toX - fromX
         cx1 = fromX + 0.4 * dx
         cy1 = fromY
         cx2 = fromX + 0.6 * dx
         cy2 = toY
       } else {
-        // Vertical: exit top/bottom edges
-        if (rawDy > 0) {
-          // Target is below
-          fromX = fromCenterX
-          fromY = from.y + from.height
-          toX = toCenterX
-          toY = to.y
-        } else {
-          // Target is above
-          fromX = fromCenterX
-          fromY = from.y
-          toX = toCenterX
-          toY = to.y + to.height
-        }
+        // Target is mostly vertical
+        toX = toCenterX
+        toY = rawDy > 0 ? to.y : to.y + to.height
         const dy = toY - fromY
         cx1 = fromX
         cy1 = fromY + 0.4 * dy
