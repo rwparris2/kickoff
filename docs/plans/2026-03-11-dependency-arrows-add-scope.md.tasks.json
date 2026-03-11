@@ -1,0 +1,12 @@
+{
+  "planPath": "docs/plans/2026-03-11-dependency-arrows-add-scope.md",
+  "tasks": [
+    {"id": 1, "subject": "Task 1: Add Dependency type and useBoard CRUD", "status": "pending"},
+    {"id": 2, "subject": "Task 2: Create DependencyArrows component", "status": "pending", "blockedBy": [1]},
+    {"id": 3, "subject": "Task 3: Add arrow button to ScopeBox", "status": "pending", "blockedBy": [1]},
+    {"id": 4, "subject": "Task 4: Wire everything in App.vue", "status": "pending", "blockedBy": [2, 3]},
+    {"id": 5, "subject": "Task 5: Add demo dependencies to seedDemo", "status": "pending", "blockedBy": [1]},
+    {"id": 6, "subject": "Task 6: Build verification", "status": "pending", "blockedBy": [4, 5]}
+  ],
+  "lastUpdated": "2026-03-11T00:00:00-04:00"
+}
