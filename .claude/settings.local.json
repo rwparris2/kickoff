@@ -20,7 +20,12 @@
       "WebSearch",
       "WebFetch(domain:prosemark.com)",
       "Bash(npm uninstall:*)",
-      "mcp__plugin_context7_context7__resolve-library-id"
+      "mcp__plugin_context7_context7__resolve-library-id",
+      "Bash(curl -s --max-time 3 https://api.github.com/repos/Q00/ouroboros/releases/latest | grep -o '\"tag_name\": \"[^\"]*\"' | head -1)",
+      "mcp__plugin_context7_context7__query-docs",
+      "WebFetch(domain:drag-and-drop.formkit.com)",
+      "WebFetch(domain:raw.githubusercontent.com)",
+      "WebFetch(domain:www.npmjs.com)"
     ]
   }
 }

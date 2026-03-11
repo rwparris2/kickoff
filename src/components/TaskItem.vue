@@ -1,25 +1,20 @@
 <script setup lang="ts">
-import { ref } from 'vue'
 import type { Task } from '@/types'
+import { ref } from 'vue'
 
 const props = defineProps<{
   task: Task
-  children: Task[]
-  allTasks: Task[]
-  depth?: number
 }>()
 
 const emit = defineEmits<{
   updateText: [taskId: string, text: string]
   delete: [taskId: string]
   dragstart: [taskId: string]
-  nest: [taskId: string, parentId: string | null]
   reorder: [draggedTaskId: string, targetTaskId: string, position: 'before' | 'after']
   openDetail: [taskId: string]
 }>()
 
-const collapsed = ref(false)
-const dropIndicator = ref<'before' | 'after' | 'nest' | null>(null)
+const dropIndicator = ref<'before' | 'after' | null>(null)
 
 function onBlur(e: Event) {
   const el = e.target as HTMLElement
@@ -36,10 +31,10 @@ function onKeydown(e: KeyboardEvent) {
   }
 }
 
-function onDragStart(e: DragEvent) {
-  e.dataTransfer!.setData('text/plain', props.task.id)
+function onDragStart(e: DragEvent, taskId: string) {
+  e.dataTransfer!.setData('text/plain', taskId)
   e.dataTransfer!.effectAllowed = 'move'
-  emit('dragstart', props.task.id)
+  emit('dragstart', taskId)
 }
 
 function onDragOver(e: DragEvent) {
@@ -47,37 +42,22 @@ function onDragOver(e: DragEvent) {
   e.stopPropagation()
   e.dataTransfer!.dropEffect = 'move'
   const rect = (e.currentTarget as HTMLElement).getBoundingClientRect()
-  const third = rect.height / 3
   const y = e.clientY - rect.top
-  if (y < third) {
-    dropIndicator.value = 'before'
-  } else if (y > third * 2) {
-    dropIndicator.value = 'after'
-  } else {
-    dropIndicator.value = 'nest'
-  }
+  dropIndicator.value = y < rect.height / 2 ? 'before' : 'after'
 }
 
 function onDragLeave() {
   dropIndicator.value = null
 }
 
-function onDrop(e: DragEvent) {
+function onDrop(e: DragEvent, targetTaskId: string) {
   e.preventDefault()
   e.stopPropagation()
   const taskId = e.dataTransfer!.getData('text/plain')
-  if (taskId && taskId !== props.task.id && dropIndicator.value) {
-    if (dropIndicator.value === 'nest') {
-      emit('nest', taskId, props.task.id)
-    } else {
-      emit('reorder', taskId, props.task.id, dropIndicator.value)
-    }
+  if (taskId && taskId !== targetTaskId && dropIndicator.value) {
+    emit('reorder', taskId, targetTaskId, dropIndicator.value)
   }
   dropIndicator.value = null
-}
-
-function getChildren(taskId: string): Task[] {
-  return props.allTasks.filter(t => t.parentId === taskId)
 }
 </script>
 
@@ -87,23 +67,15 @@ function getChildren(taskId: string): Task[] {
     :class="{
       'drop-before': dropIndicator === 'before',
       'drop-after': dropIndicator === 'after',
-      'drop-nest': dropIndicator === 'nest',
     }"
-    :style="{ paddingLeft: (depth || 0) * 16 + 'px' }"
+    :data-task-id="task.id"
     draggable="true"
-    @dragstart.stop="onDragStart"
+    @dragstart.stop="onDragStart($event, task.id)"
     @dragover="onDragOver"
     @dragleave="onDragLeave"
-    @drop="onDrop"
+    @drop="onDrop($event, task.id)"
   >
     <div class="task-row">
-      <button
-        v-if="children.length > 0"
-        class="collapse-btn"
-        @click.stop="collapsed = !collapsed"
-        :title="collapsed ? 'Expand' : 'Collapse'"
-      >{{ collapsed ? '▸' : '▾' }}</button>
-      <span v-else class="collapse-spacer"></span>
       <span class="drag-handle">⠿</span>
       <span
         class="task-text"
@@ -112,26 +84,9 @@ function getChildren(taskId: string): Task[] {
         @keydown="onKeydown"
         v-text="task.text"
       />
-      <button v-if="task.parentId" class="unnest-btn" @click.stop="emit('nest', task.id, null)" title="Unnest">←</button>
       <button class="detail-btn" @click.stop="emit('openDetail', task.id)" title="Details">☰</button>
       <button class="task-delete" @click.stop="emit('delete', task.id)" title="Delete">×</button>
     </div>
-    <template v-if="!collapsed">
-      <TaskItem
-        v-for="child in children"
-        :key="child.id"
-        :task="child"
-        :children="getChildren(child.id)"
-        :all-tasks="allTasks"
-        :depth="(depth || 0) + 1"
-        @update-text="(id, text) => emit('updateText', id, text)"
-        @delete="(id) => emit('delete', id)"
-        @dragstart="(id) => emit('dragstart', id)"
-        @nest="(id, pid) => emit('nest', id, pid)"
-        @reorder="(did, tid, pos) => emit('reorder', did, tid, pos)"
-        @open-detail="(id) => emit('openDetail', id)"
-      />
-    </template>
   </div>
 </template>
 
@@ -187,37 +142,6 @@ function getChildren(taskId: string): Task[] {
 .task-delete:hover {
   color: var(--danger);
 }
-.collapse-btn {
-  border: none;
-  background: none;
-  cursor: pointer;
-  font-size: 10px;
-  padding: 0 2px;
-  color: var(--text-muted);
-  flex-shrink: 0;
-  width: 14px;
-  text-align: center;
-}
-.collapse-btn:hover {
-  color: var(--text-primary);
-}
-.collapse-spacer {
-  width: 14px;
-  flex-shrink: 0;
-}
-.unnest-btn {
-  border: none;
-  background: none;
-  color: var(--text-placeholder);
-  cursor: pointer;
-  font-size: 12px;
-  padding: 0 2px;
-  line-height: 1;
-  flex-shrink: 0;
-}
-.unnest-btn:hover {
-  color: var(--accent);
-}
 .detail-btn {
   border: none;
   background: none;
@@ -236,10 +160,5 @@ function getChildren(taskId: string): Task[] {
 }
 .task-item.drop-after {
   border-bottom: 2px solid var(--accent);
-}
-.task-item.drop-nest > .task-row {
-  outline: 2px solid var(--accent);
-  outline-offset: -2px;
-  background: var(--bg-accent);
 }
 </style>

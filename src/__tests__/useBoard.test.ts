@@ -36,7 +36,6 @@ describe('useBoard', () => {
     const board = useBoard(roomId)
     expect(board.tasks.value).toEqual([])
     expect(board.scopes.value).toEqual([])
-    expect(board.dependencies.value).toEqual([])
   })
 
   it('initializes 10 scopes when roomId is set', async () => {
@@ -115,49 +114,17 @@ describe('useBoard', () => {
     expect(board.scopes.value[0].name).toBe('Auth Flow')
   })
 
-  it('adds and removes dependencies', async () => {
-    const roomId = ref('deps-room')
-    const board = useBoard(roomId)
-    await nextTick()
-    await nextTick()
-
-    const s1Id = board.scopes.value[0].id
-    const s2Id = board.scopes.value[1].id
-
-    board.addDependency(s1Id, s2Id)
-    await nextTick()
-    expect(board.dependencies.value).toHaveLength(1)
-
-    // No duplicates
-    board.addDependency(s1Id, s2Id)
-    await nextTick()
-    expect(board.dependencies.value).toHaveLength(1)
-
-    // No self-dependency
-    board.addDependency(s1Id, s1Id)
-    await nextTick()
-    expect(board.dependencies.value).toHaveLength(1)
-
-    board.removeDependency(s1Id, s2Id)
-    await nextTick()
-    expect(board.dependencies.value).toHaveLength(0)
-  })
-
-  it('deletes tasks and children', async () => {
+  it('deletes a task', async () => {
     const roomId = ref('delete-room')
     const board = useBoard(roomId)
     await nextTick()
     await nextTick()
 
-    board.addTask('Parent')
+    board.addTask('Task to delete')
     await nextTick()
-    const parentId = board.tasks.value[0].id
+    expect(board.tasks.value).toHaveLength(1)
 
-    board.addTask('Child', null, parentId)
-    await nextTick()
-    expect(board.tasks.value).toHaveLength(2)
-
-    board.deleteTask(parentId)
+    board.deleteTask(board.tasks.value[0].id)
     await nextTick()
     expect(board.tasks.value).toHaveLength(0)
   })

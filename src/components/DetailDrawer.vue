@@ -137,7 +137,13 @@ onUnmounted(destroyEditor);
         <h3 class="drawer-title">{{ task.text }}</h3>
         <button class="drawer-close" @click="emit('close')">&times;</button>
       </div>
-      <div ref="drawerBodyEl" class="drawer-body" @click="focusEditor"></div>
+      <div class="drawer-body">
+        <div ref="drawerBodyEl" class="drawer-editor-card" @click="focusEditor">
+          <div v-if="!editorView" class="drawer-placeholder">
+            Click to start writing notes, acceptance criteria, testing instructions...
+          </div>
+        </div>
+      </div>
     </div>
   </Transition>
 </template>
@@ -161,13 +167,14 @@ onUnmounted(destroyEditor);
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 12px 16px;
+  padding: 14px 16px;
   border-bottom: 1px solid var(--border);
+  background: var(--bg-secondary);
   flex-shrink: 0;
 }
 .drawer-title {
-  font-size: 15px;
-  font-weight: 600;
+  font-size: 16px;
+  font-weight: 700;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -193,20 +200,38 @@ onUnmounted(destroyEditor);
   flex: 1;
   overflow-y: auto;
   padding: 16px;
+}
+.drawer-editor-card {
+  background: var(--bg-page);
+  border: 1px solid var(--border-light);
+  border-radius: 8px;
+  padding: 16px;
+  min-height: 200px;
   cursor: text;
 }
-.drawer-body :deep(.cm-editor) {
-  height: 100%;
+.drawer-editor-card:focus-within {
+  border-color: var(--border-focus);
+  box-shadow: 0 0 0 2px var(--accent-bg);
 }
-.drawer-body :deep(.yRemoteSelection) {
+.drawer-editor-card :deep(.cm-editor) {
+  height: 100%;
+  background: transparent !important;
+}
+.drawer-editor-card :deep(.yRemoteSelection) {
   background-color: rgba(74, 144, 217, 0.3);
 }
-.drawer-body :deep(.yRemoteSelectionHead) {
+.drawer-editor-card :deep(.yRemoteSelectionHead) {
   position: absolute;
   border-left: 2px solid #4a90d9;
   height: 1.2em;
 }
-
+.drawer-placeholder {
+  color: var(--text-placeholder);
+  font-size: 13px;
+  font-style: italic;
+  line-height: 1.6;
+  padding: 4px 0;
+}
 /* Drawer transition */
 .drawer-enter-active,
 .drawer-leave-active {

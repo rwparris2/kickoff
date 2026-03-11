@@ -1,13 +1,13 @@
 <script setup lang="ts">
 import { ref, computed } from 'vue'
-import type { Task, Scope } from '@/types'
+import type { Task, Scope, Phase } from '@/types'
 import TaskItem from './TaskItem.vue'
 
 const props = defineProps<{
   scope: Scope
   tasks: Task[]
-  allTasks: Task[]
-  isArrowSource: boolean
+  scopeIndex: number
+  phase: Phase
 }>()
 
 const emit = defineEmits<{
@@ -19,12 +19,15 @@ const emit = defineEmits<{
   updateText: [taskId: string, text: string]
   deleteTask: [taskId: string]
   dragstartTask: [taskId: string]
-  nestTask: [taskId: string, parentId: string | null]
-  arrowStart: [scopeId: string]
-  arrowEnd: [scopeId: string]
   reorderTask: [draggedTaskId: string, targetTaskId: string, position: 'before' | 'after']
   openDetail: [taskId: string]
 }>()
+
+const SCOPE_ACCENT_KEYS = ['blue','red','peach','mauve','teal','pink','yellow','flamingo','sapphire','green']
+
+const accentKey = computed(() => SCOPE_ACCENT_KEYS[props.scopeIndex] || 'blue')
+
+const scopeStyle = computed(() => ({}))
 
 const dragOver = ref(false)
 const nameEditing = ref(false)
@@ -61,10 +64,6 @@ function onNameKeydown(e: KeyboardEvent) {
   }
 }
 
-function getChildren(taskId: string): Task[] {
-  return props.allTasks.filter(t => t.parentId === taskId)
-}
-
 const newTaskText = ref('')
 const scopeInputRef = ref<HTMLTextAreaElement | null>(null)
 
@@ -91,45 +90,43 @@ function autoResize(e: Event) {
   el.style.height = el.scrollHeight + 'px'
 }
 
-const displayName = computed(() => props.scope.name || '—')
+const displayName = computed(() => props.scope.name || '')
 </script>
 
 <template>
+  <!-- Chip mode for empty scopes in name/flag/sequence phases -->
   <div
     class="scope-box"
     :class="{
       'drag-over': dragOver,
       'risky': scope.risky,
-      'arrow-source': isArrowSource,
     }"
+    :style="scopeStyle"
     :data-scope-id="scope.id"
     @dragover="onDragOver"
     @dragleave="onDragLeave"
     @drop="onDrop"
-    @click.self="emit('arrowEnd', scope.id)"
   >
     <div class="scope-header">
+      <span class="scope-number">{{ scopeIndex + 1 }}</span>
       <span
         class="scope-name"
+        :class="{ 'scope-name-prompt': !scope.name }"
         contenteditable="true"
+        placeholder="Name this scope..."
         @focus="nameEditing = true"
         @blur="onNameBlur"
         @keydown="onNameKeydown"
         v-text="displayName"
       />
       <div class="scope-actions">
+        <span class="scope-color-dot" :style="{ background: `var(--${accentKey})` }" />
         <button
           class="risk-btn"
           :class="{ active: scope.risky }"
           @click="emit('toggleRisk', scope.id)"
           title="Toggle risk flag"
         >⚠</button>
-        <button
-          class="arrow-btn"
-          :class="{ active: isArrowSource }"
-          @click="emit('arrowStart', scope.id)"
-          title="Draw dependency arrow from this scope"
-        >→</button>
         <button
           class="delete-btn"
           @click="emit('delete', scope.id)"
@@ -142,12 +139,9 @@ const displayName = computed(() => props.scope.name || '—')
         v-for="task in tasks"
         :key="task.id"
         :task="task"
-        :children="getChildren(task.id)"
-        :all-tasks="allTasks"
         @update-text="(id, text) => emit('updateText', id, text)"
         @delete="(id) => emit('deleteTask', id)"
         @dragstart="(id) => emit('dragstartTask', id)"
-        @nest="(id, pid) => emit('nestTask', id, pid)"
         @reorder="(did, tid, pos) => emit('reorderTask', did, tid, pos)"
         @open-detail="(id) => emit('openDetail', id)"
       />
@@ -172,7 +166,7 @@ const displayName = computed(() => props.scope.name || '—')
 <style scoped>
 .scope-box {
   background: var(--bg-primary);
-  border: 2px solid var(--border);
+  border: 1px solid var(--border-light);
   border-radius: 6px;
   padding: 10px;
   min-height: 120px;
@@ -188,10 +182,6 @@ const displayName = computed(() => props.scope.name || '—')
 .scope-box.risky {
   border-color: var(--danger);
   box-shadow: 0 0 0 2px var(--danger-bg);
-}
-.scope-box.arrow-source {
-  border-color: var(--arrow);
-  box-shadow: 0 0 0 2px rgba(240, 160, 48, 0.2);
 }
 .scope-header {
   display: flex;
@@ -213,10 +203,24 @@ const displayName = computed(() => props.scope.name || '—')
 .scope-name:focus {
   background: var(--bg-accent);
 }
+.scope-name:empty::before {
+  content: attr(placeholder);
+  color: var(--accent);
+  font-style: italic;
+  opacity: 0.7;
+  font-size: 12px;
+}
+.scope-name-prompt {
+  color: var(--accent);
+  font-style: italic;
+  opacity: 0.7;
+  font-size: 12px;
+}
 .scope-actions {
   display: flex;
   gap: 2px;
   flex-shrink: 0;
+  align-items: center;
 }
 .scope-actions button {
   border: none;
@@ -233,10 +237,6 @@ const displayName = computed(() => props.scope.name || '—')
 }
 .risk-btn.active {
   color: var(--danger) !important;
-}
-.arrow-btn.active {
-  color: var(--arrow) !important;
-  background: var(--arrow-bg) !important;
 }
 .delete-btn:hover {
   color: var(--danger) !important;
@@ -272,5 +272,54 @@ const displayName = computed(() => props.scope.name || '—')
 .scope-input:focus {
   border-color: var(--border-focus);
   background: var(--bg-input-focus);
+}
+.scope-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px;
+  border: 1px solid var(--border-light);
+  border-radius: 12px;
+  font-size: 11px;
+  color: var(--text-placeholder);
+  background: var(--bg-primary);
+}
+.scope-chip-num {
+  font-weight: 600;
+  font-size: 10px;
+  color: var(--text-placeholder);
+}
+.scope-chip-label {
+  font-size: 11px;
+}
+.scope-number {
+  font-size: 10px;
+  color: var(--text-placeholder);
+  font-weight: 600;
+  width: 16px;
+  text-align: center;
+  flex-shrink: 0;
+}
+.scope-color-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+/* Scope name highlight animation on focus */
+.scope-name:focus {
+  animation: fadeHighlight 0.5s ease;
+}
+@keyframes fadeHighlight {
+  from { background: var(--accent-bg); box-shadow: 0 0 0 3px var(--accent-bg); }
+  to { background: var(--bg-accent); box-shadow: none; }
+}
+/* Task slide-in for scope tasks */
+.scope-tasks :deep(.task-row) {
+  animation: scopeSlideIn 0.15s ease-out;
+}
+@keyframes scopeSlideIn {
+  from { opacity: 0; transform: translateY(-6px); }
+  to { opacity: 1; transform: translateY(0); }
 }
 </style>

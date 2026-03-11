@@ -5,7 +5,6 @@ import TaskItem from './TaskItem.vue'
 
 defineProps<{
   tasks: Task[]
-  allTasks: Task[]
 }>()
 
 const emit = defineEmits<{
@@ -14,7 +13,6 @@ const emit = defineEmits<{
   delete: [taskId: string]
   dragstart: [taskId: string]
   drop: [taskId: string]
-  nest: [taskId: string, parentId: string | null]
   reorder: [draggedTaskId: string, targetTaskId: string, position: 'before' | 'after']
   openDetail: [taskId: string]
 }>()
@@ -62,10 +60,6 @@ function onDrop(e: DragEvent) {
     emit('drop', taskId)
   }
 }
-
-function getChildren(taskId: string, allTasks: Task[]): Task[] {
-  return allTasks.filter(t => t.parentId === taskId)
-}
 </script>
 
 <template>
@@ -92,17 +86,18 @@ function getChildren(taskId: string, allTasks: Task[]): Task[] {
         autofocus
       />
     </div>
+    <div v-if="tasks.length === 0" class="dump-coaching">
+      <span class="dump-coaching-icon">↓</span>
+      <p>Don't organize yet. Just get everything out of your head.</p>
+    </div>
     <div class="dump-tasks">
       <TaskItem
         v-for="task in tasks"
         :key="task.id"
         :task="task"
-        :children="getChildren(task.id, allTasks)"
-        :all-tasks="allTasks"
         @update-text="(id, text) => emit('updateText', id, text)"
         @delete="(id) => emit('delete', id)"
         @dragstart="(id) => emit('dragstart', id)"
-        @nest="(id, pid) => emit('nest', id, pid)"
         @reorder="(did, tid, pos) => emit('reorder', did, tid, pos)"
         @open-detail="(id) => emit('openDetail', id)"
       />
@@ -169,5 +164,28 @@ function getChildren(taskId: string, allTasks: Task[]): Task[] {
 .dump-tasks {
   flex: 1;
   overflow-y: auto;
+}
+.dump-coaching {
+  text-align: center;
+  padding: 20px 16px;
+  color: var(--text-placeholder);
+}
+.dump-coaching-icon {
+  font-size: 28px;
+  opacity: 0.4;
+  display: block;
+  margin-bottom: 8px;
+}
+.dump-coaching p {
+  font-size: 12px;
+  line-height: 1.6;
+}
+/* Task slide-in animation */
+.dump-tasks :deep(.task-row) {
+  animation: slideIn 0.15s ease-out;
+}
+@keyframes slideIn {
+  from { opacity: 0; transform: translateY(-8px); }
+  to { opacity: 1; transform: translateY(0); }
 }
 </style>

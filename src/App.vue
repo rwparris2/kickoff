@@ -1,21 +1,23 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useRoom } from '@/composables/useRoom'
 import { useBoard } from '@/composables/useBoard'
 import { useCursors } from '@/composables/useCursors'
 import { useTheme } from '@/composables/useTheme'
+import { usePhase } from '@/composables/usePhase'
 import DumpColumn from '@/components/DumpColumn.vue'
 import ScopeBox from '@/components/ScopeBox.vue'
-import DependencyArrows from '@/components/DependencyArrows.vue'
+import ScopeTargets from '@/components/ScopeTargets.vue'
 import CursorOverlay from '@/components/CursorOverlay.vue'
 import DetailDrawer from '@/components/DetailDrawer.vue'
 import ThemeToggle from '@/components/ThemeToggle.vue'
+import PhaseStepper from '@/components/PhaseStepper.vue'
+import PhaseBar from '@/components/PhaseBar.vue'
 
 const { roomId, shareUrl } = useRoom()
 const {
   tasks,
   scopes,
-  dependencies,
   peerCount,
   getProvider,
   getYDoc,
@@ -24,24 +26,25 @@ const {
   moveTask,
   reorderTask,
   deleteTask,
-  nestTask,
   renameScope,
   toggleRisk,
   deleteScope,
-  addDependency,
-  removeDependency,
   seedDemo,
 } = useBoard(roomId)
 
 const { remoteCursors } = useCursors(getProvider)
 useTheme()
 
-const arrowSource = ref<string | null>(null)
+const { phase, setPhase, init: initPhase } = usePhase(getYDoc)
+watch(() => getYDoc(), (doc) => {
+  if (doc) initPhase()
+}, { immediate: true })
+
 const copied = ref(false)
 const selectedTaskId = ref<string | null>(null)
 
 const dumpTasks = computed(() =>
-  tasks.value.filter(t => t.scopeId === null && t.parentId === null)
+  tasks.value.filter(t => t.scopeId === null)
 )
 
 const selectedTask = computed(() =>
@@ -49,7 +52,7 @@ const selectedTask = computed(() =>
 )
 
 function scopeTasks(scopeId: string) {
-  return tasks.value.filter(t => t.scopeId === scopeId && t.parentId === null)
+  return tasks.value.filter(t => t.scopeId === scopeId)
 }
 
 function onAddTask(text: string) {
@@ -76,26 +79,6 @@ function onReorderScope(scopeId: string, draggedTaskId: string, targetTaskId: st
   reorderTask(draggedTaskId, scopeId, targetTaskId, position)
 }
 
-function onArrowStart(scopeId: string) {
-  if (arrowSource.value && arrowSource.value !== scopeId) {
-    addDependency(arrowSource.value, scopeId)
-    arrowSource.value = null
-    return
-  }
-  if (arrowSource.value === scopeId) {
-    arrowSource.value = null
-  } else {
-    arrowSource.value = scopeId
-  }
-}
-
-function onArrowEnd(scopeId: string) {
-  if (arrowSource.value && arrowSource.value !== scopeId) {
-    addDependency(arrowSource.value, scopeId)
-    arrowSource.value = null
-  }
-}
-
 function onOpenDetail(taskId: string) {
   selectedTaskId.value = taskId
 }
@@ -112,6 +95,7 @@ function copyShareUrl() {
     <CursorOverlay :cursors="remoteCursors" />
     <header class="topbar">
       <h1>Kickoff</h1>
+      <PhaseStepper :current-phase="phase" @set-phase="setPhase" />
       <div class="topbar-right">
         <span class="peer-count" :title="peerCount + ' connected'">
           {{ peerCount }} peer{{ peerCount !== 1 ? 's' : '' }}
@@ -125,32 +109,28 @@ function copyShareUrl() {
         <ThemeToggle />
       </div>
     </header>
-    <div class="board" :class="{ 'drawer-open': selectedTask }">
+    <PhaseBar :current-phase="phase" :dump-task-count="dumpTasks.length" />
+    <div class="board" :data-phase="phase" :class="{ 'drawer-open': selectedTask }">
       <DumpColumn
         :tasks="dumpTasks"
-        :all-tasks="tasks"
         @add-task="onAddTask"
         @update-text="updateTaskText"
         @delete="deleteTask"
         @dragstart="() => {}"
         @drop="onDropToDump"
-        @nest="nestTask"
         @reorder="onReorderDump"
         @open-detail="onOpenDetail"
       />
-      <div class="scopes-area" style="position: relative;">
-        <DependencyArrows
-          :dependencies="dependencies"
-          @remove-dependency="removeDependency"
-        />
+      <div class="scopes-area">
+        <ScopeTargets v-if="phase === 'dump'" />
         <div class="scopes-grid">
           <ScopeBox
-            v-for="scope in scopes"
+            v-for="(scope, idx) in scopes"
             :key="scope.id"
             :scope="scope"
             :tasks="scopeTasks(scope.id)"
-            :all-tasks="tasks"
-            :is-arrow-source="arrowSource === scope.id"
+            :scope-index="idx"
+            :phase="phase"
             @rename="renameScope"
             @toggle-risk="toggleRisk"
             @delete="deleteScope"
@@ -159,10 +139,7 @@ function copyShareUrl() {
             @update-text="updateTaskText"
             @delete-task="deleteTask"
             @dragstart-task="() => {}"
-            @nest-task="nestTask"
             @reorder-task="(did: string, tid: string, pos: 'before' | 'after') => onReorderScope(scope.id, did, tid, pos)"
-            @arrow-start="onArrowStart"
-            @arrow-end="onArrowEnd"
             @open-detail="onOpenDetail"
           />
         </div>
@@ -217,14 +194,10 @@ function copyShareUrl() {
   /* Semantic danger — Red for errors, destructive actions */
   --danger: #d20f39;        /* Red */
   --danger-bg: rgba(210, 15, 57, 0.12);
-  /* Dependency arrows — Peach */
-  --arrow: #fe640b;         /* Peach */
-  --arrow-bg: #fce5d4;
   /* UI elements */
   --badge-bg: #bcc0cc;      /* Surface1 */
   --badge-text: #5c5f77;    /* Subtext1 */
   --shadow-drawer: rgba(76, 79, 105, 0.1);
-  --arrow-remove-bg: #e6e9ef; /* Mantle */
   --cursor-color: #dc8a78;  /* Rosewater — cursor */
   /* Extended palette */
   --green: #40a02b;         /* Green — success */
@@ -268,14 +241,10 @@ function copyShareUrl() {
   /* Semantic danger — Red */
   --danger: #e78284;        /* Red */
   --danger-bg: rgba(231, 130, 132, 0.15);
-  /* Dependency arrows — Peach */
-  --arrow: #ef9f76;         /* Peach */
-  --arrow-bg: #3d3226;
   /* UI elements */
   --badge-bg: #51576d;      /* Surface1 */
   --badge-text: #b5bfe2;    /* Subtext1 */
   --shadow-drawer: rgba(35, 38, 52, 0.4);
-  --arrow-remove-bg: #292c3c; /* Mantle */
   --cursor-color: #f2d5cf;  /* Rosewater — cursor */
   /* Extended palette */
   --green: #a6d189;         /* Green — success */
@@ -348,11 +317,17 @@ body {
 .board {
   flex: 1;
   display: grid;
-  grid-template-columns: 280px 1fr;
   gap: 16px;
   padding: 16px;
   overflow: hidden;
   transition: padding-right 0.2s ease;
+  /* Default: non-dump phases */
+  grid-template-columns: 280px 1fr;
+}
+/* Dump & Group phases: wide dump column */
+.board[data-phase="dump"],
+.board[data-phase="group"] {
+  grid-template-columns: minmax(360px, 45%) 1fr;
 }
 .board.drawer-open {
   padding-right: 416px;
@@ -363,8 +338,39 @@ body {
 }
 .scopes-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  grid-template-columns: repeat(3, 1fr);
   gap: 12px;
   align-content: start;
+}
+@media (max-width: 900px) {
+  .scopes-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+/* Dump column transition */
+.board > :first-child {
+  transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+/* Dump tasks: reduced opacity in non-dump phases */
+.board[data-phase="group"] .dump-column .task-row,
+.board[data-phase="name"] .dump-column .task-row,
+.board[data-phase="flag"] .dump-column .task-row,
+.board[data-phase="sequence"] .dump-column .task-row {
+  opacity: 0.7;
+}
+
+/* Dump input: relaxed border in non-dump phases */
+.board[data-phase="group"] .dump-input,
+.board[data-phase="name"] .dump-input,
+.board[data-phase="flag"] .dump-input,
+.board[data-phase="sequence"] .dump-input {
+  border-color: var(--border);
+}
+
+/* Dump input: blue border emphasis in dump phase */
+.board[data-phase="dump"] .dump-input {
+  border-color: var(--accent);
 }
 </style>

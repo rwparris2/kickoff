@@ -30,6 +30,8 @@ constraints:
   - Detail drawer available in all phases (not phase-gated)
   - No scope-level collapse/expand — scopes always show all tasks
   - "Redesign spec: merge both halves of ui-refactor/redisgn.md, first half wins ties on conflicts"
+  - All scope boxes always render fully — no chip mode collapse, all actions (name, risk, arrow, delete) visible in every phase
+  - Dump column is wide in both dump AND group phases, narrow only in name/flag/sequence
 
 acceptance_criteria:
   # Existing core functionality (unchanged)
@@ -53,6 +55,9 @@ acceptance_criteria:
   - The detail panel contains a ProseMark markdown editor for notes, acceptance criteria, testing instructions, etc.
   - Clicking anywhere in the detail drawer body focuses the editor for immediate editing
   - Task detail text is backed by Yjs Y.Text for real-time collaborative editing between multiple users
+  - Detail drawer editor area has a visually distinct container — bordered card with subtle background difference from the drawer background, rounded corners, and inset padding — making it obviously editable
+  - Detail drawer shows placeholder text "Click to start writing notes, acceptance criteria, testing instructions..." inside the editor container when empty
+  - No collaboration indicator in the detail drawer footer
   - The app deploys as a static site with zero server infrastructure
   - Users can switch between light, dark, and auto theme modes via a toggle in the UI
   - Auto mode follows the OS/browser color scheme preference (prefers-color-scheme)
@@ -72,32 +77,32 @@ acceptance_criteria:
   # Phase 1 — Dump Layout
   - During dump phase, the dump column expands to ~45% viewport width (min 360px, max 600px)
   - Scope area shows 10 small numbered dashed squares (56x56px) as collapsed targets, not full scope boxes
-  - Above targets: "SCOPE TARGETS — YOU'LL USE THESE NEXT" label; below: coaching text about finishing dumping first
+  - "Above targets: 'SCOPE TARGETS — YOU''LL USE THESE NEXT' label; below: coaching text about finishing dumping first"
   - Input field has blue border signaling "type here" emphasis
   - Empty dump state shows coaching text: "Don't organize yet. Just get everything out of your head."
   - Phase bar right hint shows "{n} tasks dumped" count
 
   # Phase 2 — Group Layout
-  - Dump column shrinks to narrow sidebar (180px, min 160px, max 220px) with smooth 0.4s cubic-bezier transition
+  - Dump column stays wide in group phase — same minmax(360px, 45%) as dump phase — so task text remains readable
   - Scope grid expands to fill remaining viewport as CSS grid with responsive columns (3 on wide viewports, 2 below ~900px)
   - All 10 scope boxes visible as drop targets during group phase
-  - Scope headers show only scope number (1-10), no name field visible
+  - All scope boxes render fully with headers, actions, and task lists (no chip collapse)
   - Dump tasks show drag handle (⠿) and reduced opacity (0.7)
   - Input placeholder changes to "+ Add task"
 
   # Phase 3 — Name Layout
-  - Same layout as Group (narrow dump + scope grid)
+  - Narrow dump column (280px), scope grid fills remaining space
+  - All scope boxes render fully — no chip collapse for empty scopes
   - Scopes with tasks but no name show "Name this scope..." prompt in blue italic
   - When a name is entered, it appears with a brief blue highlight animation (fadeHighlight 0.5s)
   - Scope numbers persist in header regardless of naming state
-  - Empty scopes (no tasks) collapse to small labeled chips rather than full boxes
 
   # Phase 4 — Flag Layout
   - Same layout as Group/Name
   - Each scope with tasks shows a ⚑ icon in header — surface2 when unflagged, red when flagged
   - Flagged scopes get red border + box shadow glow (0 0 0 1px red/25%, 0 2px 8px red/8%)
   - Phase bar right hint: "Click ⚑ on scopes with unknowns" in red
-  - Empty scopes collapse to chips
+  - All scope boxes render fully — no chip collapse
 
   # Phase 5 — Sequence Layout
   - Same layout as Group/Name/Flag
@@ -105,7 +110,7 @@ acceptance_criteria:
   - All outgoing arrows from a scope use that scope's assigned color (color-by-source strategy)
   - Scope headers show colored dot (8x8px circle) matching the scope's accent color
   - Scopes with outgoing arrows get subtle border tint at 50% opacity of their accent color
-  - Empty scopes collapse to chips
+  - All scope boxes render fully — no chip collapse
 
   # Arrow Rendering
   - Arrows render as SVG overlay (position absolute, pointer-events none) on the scope grid
@@ -226,8 +231,8 @@ evaluation_principles:
   - name: dump_speed
     description: Zero friction task entry — typing and hitting enter creates tasks as fast as possible; dump phase emphasizes rapid entry
     weight: 0.10
-  - name: progressive_disclosure
-    description: Scope features appear progressively — no name fields in Group, name prompts in Name, flags in Flag, color dots in Sequence; empty scopes collapse to chips
+  - name: feature_persistence
+    description: All scope functionality (names, risk flags, arrows, action buttons) is visible and interactive in every phase — nothing disappears when switching phases
     weight: 0.10
   - name: animation_quality
     description: All animations feel responsive and intentional — dump column transitions, task slide-in, name highlights, arrow draw-in, hover effects
@@ -254,7 +259,7 @@ exit_conditions:
     criteria: "npm run build produces a dist/ folder that serves correctly on a static host"
 
 metadata:
-  version: 4.0.0
-  created: "2026-03-10T11:45:00-04:00"
-  ambiguity_score: 0.12
+  version: 5.0.0
+  created: "2026-03-10T14:00:00-04:00"
+  ambiguity_score: 0.10
   source: ouroboros-interview-plugin-fallback
