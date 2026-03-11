@@ -232,6 +232,10 @@ const displayName = computed(() => props.scope.name || '')
   flex-shrink: 0;
   align-items: center;
 }
+.scope-actions {
+  position: relative;
+  z-index: 10;
+}
 .scope-actions button {
   border: none;
   background: none;

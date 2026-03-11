@@ -40,6 +40,19 @@ interface ScopeRect {
 const scopePositions = ref<Map<string, ScopeRect>>(new Map());
 const hoveredArrowId = ref<string | null>(null);
 const animating = ref(false);
+let hoverTimeout: ReturnType<typeof setTimeout> | null = null;
+
+function onArrowEnter(key: string) {
+  if (hoverTimeout) { clearTimeout(hoverTimeout); hoverTimeout = null; }
+  hoveredArrowId.value = key;
+}
+
+function onArrowLeave() {
+  if (hoverTimeout) clearTimeout(hoverTimeout);
+  hoverTimeout = setTimeout(() => {
+    hoveredArrowId.value = null;
+  }, 300);
+}
 
 let resizeObserver: ResizeObserver | null = null;
 let rafId: number | null = null;
@@ -313,8 +326,8 @@ function animationStyle(index: number) {
         stroke="transparent"
         stroke-width="20"
         style="pointer-events: stroke; opacity: 0"
-        @mouseenter="hoveredArrowId = arrow.key"
-        @mouseleave="hoveredArrowId = null"
+        @mouseenter="onArrowEnter(arrow.key)"
+        @mouseleave="onArrowLeave()"
       />
       <!-- Visible arrow -->
       <path
@@ -332,11 +345,13 @@ function animationStyle(index: number) {
       <!-- Delete button at midpoint -->
       <foreignObject
         v-if="hoveredArrowId === arrow.key"
-        :x="arrow.midX - 6"
-        :y="arrow.midY - 6"
-        width="12"
-        height="12"
+        :x="arrow.midX - 14"
+        :y="arrow.midY - 14"
+        width="28"
+        height="28"
         style="pointer-events: auto; overflow: visible"
+        @mouseenter="onArrowEnter(arrow.key)"
+        @mouseleave="onArrowLeave()"
       >
         <button
           class="arrow-delete-btn"
@@ -359,6 +374,7 @@ function animationStyle(index: number) {
   height: 100%;
   pointer-events: none;
   overflow: visible;
+  z-index: 5;
 }
 
 .arrow-path {
@@ -382,24 +398,25 @@ function animationStyle(index: number) {
 }
 
 .arrow-delete-btn {
-  width: 12px;
-  height: 12px;
+  width: 28px;
+  height: 28px;
   border-radius: 50%;
-  border: none;
-  background: var(--surface0);
-  color: var(--text);
-  font-size: 10px;
-  line-height: 12px;
+  border: 1px solid var(--border-light);
+  background: var(--bg-primary);
+  color: var(--text-primary);
+  font-size: 16px;
+  line-height: 28px;
   padding: 0;
   cursor: pointer;
   display: flex;
   align-items: center;
   justify-content: center;
   pointer-events: auto;
+  box-shadow: 0 1px 4px rgba(0,0,0,0.15);
 }
 
 .arrow-delete-btn:hover {
-  background: var(--red);
-  color: var(--base);
+  background: var(--danger);
+  color: var(--text-on-accent);
 }
 </style>
