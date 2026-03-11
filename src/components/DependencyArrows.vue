@@ -126,16 +126,58 @@ const arrows = computed<ArrowData[]>(() => {
       const from = positions.get(blockerId)!
       const to = positions.get(scope.id)!
 
-      const fromX = from.x + from.width
-      const fromY = from.y + from.height / 2
-      const toX = to.x
-      const toY = to.y + to.height / 2
-      const dx = toX - fromX
+      // Pick connection edges based on relative position
+      const fromCenterX = from.x + from.width / 2
+      const fromCenterY = from.y + from.height / 2
+      const toCenterX = to.x + to.width / 2
+      const toCenterY = to.y + to.height / 2
+      const rawDx = toCenterX - fromCenterX
+      const rawDy = toCenterY - fromCenterY
 
-      const cx1 = fromX + 0.3 * dx
-      const cy1 = fromY
-      const cx2 = fromX + 0.7 * dx
-      const cy2 = toY
+      let fromX: number, fromY: number, toX: number, toY: number
+      let cx1: number, cy1: number, cx2: number, cy2: number
+
+      if (Math.abs(rawDx) > Math.abs(rawDy)) {
+        // Horizontal: exit right/left edges
+        if (rawDx > 0) {
+          // Target is to the right
+          fromX = from.x + from.width
+          fromY = fromCenterY
+          toX = to.x
+          toY = toCenterY
+        } else {
+          // Target is to the left
+          fromX = from.x
+          fromY = fromCenterY
+          toX = to.x + to.width
+          toY = toCenterY
+        }
+        const dx = toX - fromX
+        cx1 = fromX + 0.4 * dx
+        cy1 = fromY
+        cx2 = fromX + 0.6 * dx
+        cy2 = toY
+      } else {
+        // Vertical: exit top/bottom edges
+        if (rawDy > 0) {
+          // Target is below
+          fromX = fromCenterX
+          fromY = from.y + from.height
+          toX = toCenterX
+          toY = to.y
+        } else {
+          // Target is above
+          fromX = fromCenterX
+          fromY = from.y
+          toX = toCenterX
+          toY = to.y + to.height
+        }
+        const dy = toY - fromY
+        cx1 = fromX
+        cy1 = fromY + 0.4 * dy
+        cx2 = toX
+        cy2 = fromY + 0.6 * dy
+      }
 
       const path = `M ${fromX},${fromY} C ${cx1},${cy1} ${cx2},${cy2} ${toX},${toY}`
 
