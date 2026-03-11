@@ -23,8 +23,7 @@ const {
   getYDoc,
   addTask,
   updateTaskText,
-  moveTask,
-  reorderTask,
+  reorderTasks,
   deleteTask,
   renameScope,
   toggleRisk,
@@ -63,20 +62,12 @@ function onAddTaskToScope(text: string, scopeId: string) {
   addTask(text, scopeId)
 }
 
-function onDropToDump(taskId: string) {
-  moveTask(taskId, null)
+function onReorderDump(orderedIds: string[]) {
+  reorderTasks(null, orderedIds)
 }
 
-function onDropToScope(taskId: string, scopeId: string) {
-  moveTask(taskId, scopeId)
-}
-
-function onReorderDump(draggedTaskId: string, targetTaskId: string, position: 'before' | 'after') {
-  reorderTask(draggedTaskId, null, targetTaskId, position)
-}
-
-function onReorderScope(scopeId: string, draggedTaskId: string, targetTaskId: string, position: 'before' | 'after') {
-  reorderTask(draggedTaskId, scopeId, targetTaskId, position)
+function onReorderScope(scopeId: string, orderedIds: string[]) {
+  reorderTasks(scopeId, orderedIds)
 }
 
 function onOpenDetail(taskId: string) {
@@ -116,8 +107,6 @@ function copyShareUrl() {
         @add-task="onAddTask"
         @update-text="updateTaskText"
         @delete="deleteTask"
-        @dragstart="() => {}"
-        @drop="onDropToDump"
         @reorder="onReorderDump"
         @open-detail="onOpenDetail"
       />
@@ -134,12 +123,10 @@ function copyShareUrl() {
             @rename="renameScope"
             @toggle-risk="toggleRisk"
             @delete="deleteScope"
-            @drop-task="onDropToScope"
             @add-task="onAddTaskToScope"
             @update-text="updateTaskText"
             @delete-task="deleteTask"
-            @dragstart-task="() => {}"
-            @reorder-task="(did: string, tid: string, pos: 'before' | 'after') => onReorderScope(scope.id, did, tid, pos)"
+            @reorder="onReorderScope"
             @open-detail="onOpenDetail"
           />
         </div>
@@ -155,110 +142,103 @@ function copyShareUrl() {
 </template>
 
 <style>
-/*
- * Catppuccin Theme — https://github.com/catppuccin/palette
- * Style guide: https://github.com/catppuccin/catppuccin/blob/main/docs/style-guide.md
- *
- * Layering: Base (primary bg) → Mantle/Crust (secondary panes) → Surface 0-2 (depth)
- * Typography: Text (body) → Subtext 0-1 (labels) → Overlay 1 (subtle)
- * Semantic: Blue (links/accent) → Red (error) → Green (success) → Yellow (warning)
- * Cursor: Rosewater
- * Text on accent bg: Base
- */
+@import '@catppuccin/palette/css/catppuccin.css';
 
 /* Catppuccin Latte (light) */
 :root,
 [data-theme="light"] {
-  /* Backgrounds — Base > Mantle > Crust layering */
-  --bg-page: #eff1f5;       /* Base — primary background */
-  --bg-primary: #e6e9ef;    /* Mantle — cards, panels, topbar */
-  --bg-secondary: #dce0e8;  /* Crust — secondary panels */
-  --bg-hover: #ccd0da;      /* Surface0 — hover states */
-  --bg-input: #e6e9ef;      /* Mantle */
-  --bg-input-focus: #eff1f5; /* Base */
-  --bg-accent: #dce4f9;     /* Blue tint — selection highlight */
-  /* Typography — Text > Subtext1 > Subtext0 > Overlay */
-  --text-primary: #4c4f69;  /* Text — body copy, headlines */
-  --text-secondary: #5c5f77; /* Subtext1 — sub-headlines, labels */
-  --text-muted: #6c6f85;    /* Subtext0 */
-  --text-placeholder: #8c8fa1; /* Overlay1 — subtle/placeholder text */
-  --text-on-accent: #eff1f5; /* Base — text on colored backgrounds */
-  /* Borders — Surface layers */
-  --border: #bcc0cc;        /* Surface1 */
-  --border-light: #ccd0da;  /* Surface0 */
-  --border-input: #acb0be;  /* Surface2 */
-  --border-focus: #1e66f5;  /* Blue */
-  /* Semantic accent — Blue for links, tags, focus */
-  --accent: #1e66f5;        /* Blue */
-  --accent-bg: rgba(30, 102, 245, 0.12);
-  /* Semantic danger — Red for errors, destructive actions */
-  --danger: #d20f39;        /* Red */
-  --danger-bg: rgba(210, 15, 57, 0.12);
+  /* Backgrounds */
+  --bg-page: var(--ctp-latte-base);
+  --bg-primary: var(--ctp-latte-mantle);
+  --bg-secondary: var(--ctp-latte-crust);
+  --bg-hover: var(--ctp-latte-surface0);
+  --bg-input: var(--ctp-latte-mantle);
+  --bg-input-focus: var(--ctp-latte-base);
+  --bg-accent: #dce4f9;
+  /* Typography */
+  --text-primary: var(--ctp-latte-text);
+  --text-secondary: var(--ctp-latte-subtext1);
+  --text-muted: var(--ctp-latte-subtext0);
+  --text-placeholder: var(--ctp-latte-overlay1);
+  --text-on-accent: var(--ctp-latte-base);
+  /* Borders */
+  --border: var(--ctp-latte-surface1);
+  --border-light: var(--ctp-latte-surface0);
+  --border-input: var(--ctp-latte-surface2);
+  --border-focus: var(--ctp-latte-blue);
+  /* Semantic */
+  --accent: var(--ctp-latte-blue);
+  --accent-bg: rgba(var(--ctp-latte-blue-rgb), 0.12);
+  --danger: var(--ctp-latte-red);
+  --danger-bg: rgba(var(--ctp-latte-red-rgb), 0.12);
   /* UI elements */
-  --badge-bg: #bcc0cc;      /* Surface1 */
-  --badge-text: #5c5f77;    /* Subtext1 */
-  --shadow-drawer: rgba(76, 79, 105, 0.1);
-  --cursor-color: #dc8a78;  /* Rosewater — cursor */
+  --badge-bg: var(--ctp-latte-surface1);
+  --badge-text: var(--ctp-latte-subtext1);
+  --shadow-drawer: rgba(var(--ctp-latte-text-rgb), 0.1);
+  --cursor-color: var(--ctp-latte-rosewater);
   /* Extended palette */
-  --green: #40a02b;         /* Green — success */
-  --yellow: #df8e1d;        /* Yellow — warning */
-  --mauve: #8839ef;         /* Mauve */
-  --pink: #ea76cb;          /* Pink */
-  --teal: #179299;          /* Teal */
-  --lavender: #7287fd;      /* Lavender */
-  --rosewater: #dc8a78;     /* Rosewater */
-  --flamingo: #dd7878;      /* Flamingo */
-  --peach: #fe640b;         /* Peach */
-  --sapphire: #209fb5;      /* Sapphire */
-  --sky: #04a5e5;           /* Sky */
-  --maroon: #e64553;        /* Maroon */
+  --blue: var(--ctp-latte-blue);
+  --red: var(--ctp-latte-red);
+  --green: var(--ctp-latte-green);
+  --yellow: var(--ctp-latte-yellow);
+  --mauve: var(--ctp-latte-mauve);
+  --pink: var(--ctp-latte-pink);
+  --teal: var(--ctp-latte-teal);
+  --lavender: var(--ctp-latte-lavender);
+  --rosewater: var(--ctp-latte-rosewater);
+  --flamingo: var(--ctp-latte-flamingo);
+  --peach: var(--ctp-latte-peach);
+  --sapphire: var(--ctp-latte-sapphire);
+  --sky: var(--ctp-latte-sky);
+  --maroon: var(--ctp-latte-maroon);
 }
 
 /* Catppuccin Frappé (dark) */
 [data-theme="dark"] {
-  /* Backgrounds — Base > Mantle > Crust layering */
-  --bg-page: #303446;       /* Base — primary background */
-  --bg-primary: #292c3c;    /* Mantle — cards, panels, topbar */
-  --bg-secondary: #232634;  /* Crust — secondary panels */
-  --bg-hover: #414559;      /* Surface0 — hover states */
-  --bg-input: #292c3c;      /* Mantle */
-  --bg-input-focus: #303446; /* Base */
-  --bg-accent: #2a3250;     /* Blue tint — selection highlight */
-  /* Typography — Text > Subtext1 > Subtext0 > Overlay */
-  --text-primary: #c6d0f5;  /* Text — body copy, headlines */
-  --text-secondary: #b5bfe2; /* Subtext1 — sub-headlines, labels */
-  --text-muted: #a5adce;    /* Subtext0 */
-  --text-placeholder: #838ba7; /* Overlay1 — subtle/placeholder text */
-  --text-on-accent: #232634; /* Crust — text on colored backgrounds */
-  /* Borders — Surface layers */
-  --border: #51576d;        /* Surface1 */
-  --border-light: #414559;  /* Surface0 */
-  --border-input: #626880;  /* Surface2 */
-  --border-focus: #8caaee;  /* Blue */
-  /* Semantic accent — Blue */
-  --accent: #8caaee;        /* Blue */
-  --accent-bg: rgba(140, 170, 238, 0.15);
-  /* Semantic danger — Red */
-  --danger: #e78284;        /* Red */
-  --danger-bg: rgba(231, 130, 132, 0.15);
+  /* Backgrounds */
+  --bg-page: var(--ctp-frappe-base);
+  --bg-primary: var(--ctp-frappe-mantle);
+  --bg-secondary: var(--ctp-frappe-crust);
+  --bg-hover: var(--ctp-frappe-surface0);
+  --bg-input: var(--ctp-frappe-mantle);
+  --bg-input-focus: var(--ctp-frappe-base);
+  --bg-accent: #2a3250;
+  /* Typography */
+  --text-primary: var(--ctp-frappe-text);
+  --text-secondary: var(--ctp-frappe-subtext1);
+  --text-muted: var(--ctp-frappe-subtext0);
+  --text-placeholder: var(--ctp-frappe-overlay1);
+  --text-on-accent: var(--ctp-frappe-crust);
+  /* Borders */
+  --border: var(--ctp-frappe-surface1);
+  --border-light: var(--ctp-frappe-surface0);
+  --border-input: var(--ctp-frappe-surface2);
+  --border-focus: var(--ctp-frappe-blue);
+  /* Semantic */
+  --accent: var(--ctp-frappe-blue);
+  --accent-bg: rgba(var(--ctp-frappe-blue-rgb), 0.15);
+  --danger: var(--ctp-frappe-red);
+  --danger-bg: rgba(var(--ctp-frappe-red-rgb), 0.15);
   /* UI elements */
-  --badge-bg: #51576d;      /* Surface1 */
-  --badge-text: #b5bfe2;    /* Subtext1 */
-  --shadow-drawer: rgba(35, 38, 52, 0.4);
-  --cursor-color: #f2d5cf;  /* Rosewater — cursor */
+  --badge-bg: var(--ctp-frappe-surface1);
+  --badge-text: var(--ctp-frappe-subtext1);
+  --shadow-drawer: rgba(var(--ctp-frappe-crust-rgb), 0.4);
+  --cursor-color: var(--ctp-frappe-rosewater);
   /* Extended palette */
-  --green: #a6d189;         /* Green — success */
-  --yellow: #e5c890;        /* Yellow — warning */
-  --mauve: #ca9ee6;         /* Mauve */
-  --pink: #f4b8e4;          /* Pink */
-  --teal: #81c8be;          /* Teal */
-  --lavender: #babbf1;      /* Lavender */
-  --rosewater: #f2d5cf;     /* Rosewater */
-  --flamingo: #eebebe;      /* Flamingo */
-  --peach: #ef9f76;         /* Peach */
-  --sapphire: #85c1dc;      /* Sapphire */
-  --sky: #99d1db;           /* Sky */
-  --maroon: #ea999c;        /* Maroon */
+  --blue: var(--ctp-frappe-blue);
+  --red: var(--ctp-frappe-red);
+  --green: var(--ctp-frappe-green);
+  --yellow: var(--ctp-frappe-yellow);
+  --mauve: var(--ctp-frappe-mauve);
+  --pink: var(--ctp-frappe-pink);
+  --teal: var(--ctp-frappe-teal);
+  --lavender: var(--ctp-frappe-lavender);
+  --rosewater: var(--ctp-frappe-rosewater);
+  --flamingo: var(--ctp-frappe-flamingo);
+  --peach: var(--ctp-frappe-peach);
+  --sapphire: var(--ctp-frappe-sapphire);
+  --sky: var(--ctp-frappe-sky);
+  --maroon: var(--ctp-frappe-maroon);
 }
 
 * {

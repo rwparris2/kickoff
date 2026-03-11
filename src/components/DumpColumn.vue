@@ -1,9 +1,11 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { ref, watch } from 'vue'
 import type { Task } from '@/types'
+import { useDragAndDrop } from '@formkit/drag-and-drop/vue'
+import { animations, insert } from '@formkit/drag-and-drop'
 import TaskItem from './TaskItem.vue'
 
-defineProps<{
+const props = defineProps<{
   tasks: Task[]
 }>()
 
@@ -11,15 +13,45 @@ const emit = defineEmits<{
   addTask: [text: string]
   updateText: [taskId: string, text: string]
   delete: [taskId: string]
-  dragstart: [taskId: string]
-  drop: [taskId: string]
-  reorder: [draggedTaskId: string, targetTaskId: string, position: 'before' | 'after']
   openDetail: [taskId: string]
+  reorder: [orderedIds: string[]]
 }>()
+
+const [parentRef, taskList] = useDragAndDrop<Task>(props.tasks, {
+  group: 'tasks',
+  plugins: [
+    animations(),
+    insert({
+      insertPoint: () => {
+        const el = document.createElement('div')
+        el.style.height = '2px'
+        el.style.background = 'var(--accent)'
+        el.style.borderRadius = '1px'
+        el.style.margin = '2px 0'
+        return el
+      },
+    }),
+  ],
+  dragHandle: '.drag-handle',
+  onSort() {
+    emit('reorder', taskList.value.map(t => t.id))
+  },
+  onTransfer() {
+    emit('reorder', taskList.value.map(t => t.id))
+  },
+})
+
+// Sync props → FormKit when Yjs pushes updates
+watch(() => props.tasks, (newTasks) => {
+  const currentIds = taskList.value.map(t => t.id).join(',')
+  const newIds = newTasks.map(t => t.id).join(',')
+  if (currentIds !== newIds) {
+    taskList.value = [...newTasks]
+  }
+}, { deep: true })
 
 const newTaskText = ref('')
 const inputRef = ref<HTMLTextAreaElement | null>(null)
-const dragOver = ref(false)
 
 function submit() {
   const text = newTaskText.value.trim()
@@ -41,38 +73,13 @@ function autoResize(e: Event) {
   el.style.height = 'auto'
   el.style.height = el.scrollHeight + 'px'
 }
-
-function onDragOver(e: DragEvent) {
-  e.preventDefault()
-  e.dataTransfer!.dropEffect = 'move'
-  dragOver.value = true
-}
-
-function onDragLeave() {
-  dragOver.value = false
-}
-
-function onDrop(e: DragEvent) {
-  e.preventDefault()
-  dragOver.value = false
-  const taskId = e.dataTransfer!.getData('text/plain')
-  if (taskId) {
-    emit('drop', taskId)
-  }
-}
 </script>
 
 <template>
-  <div
-    class="dump-column"
-    :class="{ 'drag-over': dragOver }"
-    @dragover="onDragOver"
-    @dragleave="onDragLeave"
-    @drop="onDrop"
-  >
+  <div class="dump-column">
     <div class="dump-header">
       <h2>Dump</h2>
-      <span class="task-count">{{ tasks.length }}</span>
+      <span class="task-count">{{ taskList.length }}</span>
     </div>
     <div class="dump-input-row">
       <textarea
@@ -86,19 +93,17 @@ function onDrop(e: DragEvent) {
         autofocus
       />
     </div>
-    <div v-if="tasks.length === 0" class="dump-coaching">
+    <div v-if="taskList.length === 0" class="dump-coaching">
       <span class="dump-coaching-icon">↓</span>
       <p>Don't organize yet. Just get everything out of your head.</p>
     </div>
-    <div class="dump-tasks">
+    <div ref="parentRef" class="dump-tasks">
       <TaskItem
-        v-for="task in tasks"
+        v-for="task in taskList"
         :key="task.id"
         :task="task"
         @update-text="(id, text) => emit('updateText', id, text)"
         @delete="(id) => emit('delete', id)"
-        @dragstart="(id) => emit('dragstart', id)"
-        @reorder="(did, tid, pos) => emit('reorder', did, tid, pos)"
         @open-detail="(id) => emit('openDetail', id)"
       />
     </div>
@@ -115,10 +120,6 @@ function onDrop(e: DragEvent) {
   display: flex;
   flex-direction: column;
   transition: border-color 0.15s;
-}
-.dump-column.drag-over {
-  border-color: var(--accent);
-  background: var(--bg-accent);
 }
 .dump-header {
   display: flex;
@@ -164,6 +165,7 @@ function onDrop(e: DragEvent) {
 .dump-tasks {
   flex: 1;
   overflow-y: auto;
+  min-height: 40px;
 }
 .dump-coaching {
   text-align: center;
@@ -179,13 +181,5 @@ function onDrop(e: DragEvent) {
 .dump-coaching p {
   font-size: 12px;
   line-height: 1.6;
-}
-/* Task slide-in animation */
-.dump-tasks :deep(.task-row) {
-  animation: slideIn 0.15s ease-out;
-}
-@keyframes slideIn {
-  from { opacity: 0; transform: translateY(-8px); }
-  to { opacity: 1; transform: translateY(0); }
 }
 </style>

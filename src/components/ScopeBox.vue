@@ -1,6 +1,8 @@
 <script setup lang="ts">
-import { ref, computed } from 'vue'
+import { ref, computed, watch } from 'vue'
 import type { Task, Scope, Phase } from '@/types'
+import { useDragAndDrop } from '@formkit/drag-and-drop/vue'
+import { animations, insert } from '@formkit/drag-and-drop'
 import TaskItem from './TaskItem.vue'
 
 const props = defineProps<{
@@ -14,42 +16,50 @@ const emit = defineEmits<{
   rename: [scopeId: string, name: string]
   toggleRisk: [scopeId: string]
   delete: [scopeId: string]
-  dropTask: [taskId: string, scopeId: string]
   addTask: [text: string, scopeId: string]
   updateText: [taskId: string, text: string]
   deleteTask: [taskId: string]
-  dragstartTask: [taskId: string]
-  reorderTask: [draggedTaskId: string, targetTaskId: string, position: 'before' | 'after']
   openDetail: [taskId: string]
+  reorder: [scopeId: string, orderedIds: string[]]
 }>()
 
 const SCOPE_ACCENT_KEYS = ['blue','red','peach','mauve','teal','pink','yellow','flamingo','sapphire','green']
-
 const accentKey = computed(() => SCOPE_ACCENT_KEYS[props.scopeIndex] || 'blue')
 
-const scopeStyle = computed(() => ({}))
+const [parentRef, taskList] = useDragAndDrop<Task>(props.tasks, {
+  group: 'tasks',
+  plugins: [
+    animations(),
+    insert({
+      insertPoint: () => {
+        const el = document.createElement('div')
+        el.style.height = '2px'
+        el.style.background = 'var(--accent)'
+        el.style.borderRadius = '1px'
+        el.style.margin = '2px 0'
+        return el
+      },
+    }),
+  ],
+  dragHandle: '.drag-handle',
+  onSort() {
+    emit('reorder', props.scope.id, taskList.value.map(t => t.id))
+  },
+  onTransfer() {
+    emit('reorder', props.scope.id, taskList.value.map(t => t.id))
+  },
+})
 
-const dragOver = ref(false)
-const nameEditing = ref(false)
-
-function onDragOver(e: DragEvent) {
-  e.preventDefault()
-  e.dataTransfer!.dropEffect = 'move'
-  dragOver.value = true
-}
-
-function onDragLeave() {
-  dragOver.value = false
-}
-
-function onDrop(e: DragEvent) {
-  e.preventDefault()
-  dragOver.value = false
-  const taskId = e.dataTransfer!.getData('text/plain')
-  if (taskId) {
-    emit('dropTask', taskId, props.scope.id)
+// Sync props → FormKit when Yjs pushes updates
+watch(() => props.tasks, (newTasks) => {
+  const currentIds = taskList.value.map(t => t.id).join(',')
+  const newIds = newTasks.map(t => t.id).join(',')
+  if (currentIds !== newIds) {
+    taskList.value = [...newTasks]
   }
-}
+}, { deep: true })
+
+const nameEditing = ref(false)
 
 function onNameBlur(e: Event) {
   nameEditing.value = false
@@ -94,18 +104,10 @@ const displayName = computed(() => props.scope.name || '')
 </script>
 
 <template>
-  <!-- Chip mode for empty scopes in name/flag/sequence phases -->
   <div
     class="scope-box"
-    :class="{
-      'drag-over': dragOver,
-      'risky': scope.risky,
-    }"
-    :style="scopeStyle"
+    :class="{ 'risky': scope.risky }"
     :data-scope-id="scope.id"
-    @dragover="onDragOver"
-    @dragleave="onDragLeave"
-    @drop="onDrop"
   >
     <div class="scope-header">
       <span class="scope-number">{{ scopeIndex + 1 }}</span>
@@ -134,31 +136,29 @@ const displayName = computed(() => props.scope.name || '')
         >×</button>
       </div>
     </div>
-    <div class="scope-tasks">
+    <div ref="parentRef" class="scope-tasks">
       <TaskItem
-        v-for="task in tasks"
+        v-for="task in taskList"
         :key="task.id"
         :task="task"
         @update-text="(id, text) => emit('updateText', id, text)"
         @delete="(id) => emit('deleteTask', id)"
-        @dragstart="(id) => emit('dragstartTask', id)"
-        @reorder="(did, tid, pos) => emit('reorderTask', did, tid, pos)"
         @open-detail="(id) => emit('openDetail', id)"
       />
-      <div v-if="tasks.length === 0 && !newTaskText" class="scope-empty">
-        Drop tasks here
-      </div>
-      <div class="scope-input-row">
-        <textarea
-          ref="scopeInputRef"
-          v-model="newTaskText"
-          @keydown="onScopeInputKeydown"
-          @input="autoResize"
-          placeholder="Add task..."
-          class="scope-input"
-          rows="1"
-        />
-      </div>
+    </div>
+    <div v-if="taskList.length === 0 && !newTaskText" class="scope-empty">
+      Drop tasks here
+    </div>
+    <div class="scope-input-row">
+      <textarea
+        ref="scopeInputRef"
+        v-model="newTaskText"
+        @keydown="onScopeInputKeydown"
+        @input="autoResize"
+        placeholder="Add task..."
+        class="scope-input"
+        rows="1"
+      />
     </div>
   </div>
 </template>
@@ -174,10 +174,6 @@ const displayName = computed(() => props.scope.name || '')
   flex-direction: column;
   transition: border-color 0.15s, box-shadow 0.15s;
   position: relative;
-}
-.scope-box.drag-over {
-  border-color: var(--accent);
-  background: var(--bg-accent);
 }
 .scope-box.risky {
   border-color: var(--danger);
@@ -243,6 +239,7 @@ const displayName = computed(() => props.scope.name || '')
 }
 .scope-tasks {
   flex: 1;
+  min-height: 20px;
 }
 .scope-empty {
   color: var(--text-placeholder);
@@ -273,25 +270,6 @@ const displayName = computed(() => props.scope.name || '')
   border-color: var(--border-focus);
   background: var(--bg-input-focus);
 }
-.scope-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 4px 10px;
-  border: 1px solid var(--border-light);
-  border-radius: 12px;
-  font-size: 11px;
-  color: var(--text-placeholder);
-  background: var(--bg-primary);
-}
-.scope-chip-num {
-  font-weight: 600;
-  font-size: 10px;
-  color: var(--text-placeholder);
-}
-.scope-chip-label {
-  font-size: 11px;
-}
 .scope-number {
   font-size: 10px;
   color: var(--text-placeholder);
@@ -306,20 +284,11 @@ const displayName = computed(() => props.scope.name || '')
   border-radius: 50%;
   flex-shrink: 0;
 }
-/* Scope name highlight animation on focus */
 .scope-name:focus {
   animation: fadeHighlight 0.5s ease;
 }
 @keyframes fadeHighlight {
   from { background: var(--accent-bg); box-shadow: 0 0 0 3px var(--accent-bg); }
   to { background: var(--bg-accent); box-shadow: none; }
-}
-/* Task slide-in for scope tasks */
-.scope-tasks :deep(.task-row) {
-  animation: scopeSlideIn 0.15s ease-out;
-}
-@keyframes scopeSlideIn {
-  from { opacity: 0; transform: translateY(-6px); }
-  to { opacity: 1; transform: translateY(0); }
 }
 </style>

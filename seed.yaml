@@ -13,7 +13,7 @@ constraints:
   - localStorage for auto-backup persistence
   - Deployable for free or extremely cheap (static hosting — Vercel, Netlify, or GitHub Pages)
   - No progress tracking — purely a planning tool
-  - Exactly 10 scope dropzones visible on board load (no dynamic creation)
+  - Board initializes with 10 scope dropzones; users can add more via a UI action
   - No authentication required
   - ProseMark for rich text markdown editing in task details
   - Yjs-backed collaborative editing of task detail text
@@ -35,7 +35,9 @@ constraints:
 
 acceptance_criteria:
   # Existing core functionality (unchanged)
-  - Board initializes with exactly 10 empty scope dropzones visible immediately
+  - Board initializes with 10 empty scope dropzones visible immediately
+  - Users can add additional scopes beyond the initial 10 via an "Add scope" button in the scope grid area
+  - New scopes are appended to the end of the scope list and immediately usable as drop targets
   - Users can rapidly type tasks into a "Dump" column with no organization required
   - Users can add tasks directly inside any scope dropzone (inline task entry per scope)
   - Task text supports multiline content — Shift+Enter inserts a newline within the task, while Enter alone confirms/creates the task
@@ -85,7 +87,7 @@ acceptance_criteria:
   # Phase 2 — Group Layout
   - Dump column stays wide in group phase — same minmax(360px, 45%) as dump phase — so task text remains readable
   - Scope grid expands to fill remaining viewport as CSS grid with responsive columns (3 on wide viewports, 2 below ~900px)
-  - All 10 scope boxes visible as drop targets during group phase
+  - All scope boxes visible as drop targets during group phase
   - All scope boxes render fully with headers, actions, and task lists (no chip collapse)
   - Dump tasks show drag handle (⠿) and reduced opacity (0.7)
   - Input placeholder changes to "+ Add task"
@@ -165,13 +167,13 @@ ontology_schema:
       description: Whether this task's children are visually collapsed
     - name: scopes
       type: array
-      description: Exactly 10 named scope dropzones that tasks are organized into
+      description: Named scope dropzones that tasks are organized into (starts with 10, users can add more)
     - name: scope
       type: object
       description: A dropzone for grouping related tasks (a scope)
     - name: scopeId
       type: string
-      description: Unique identifier for a scope (0-9, fixed at board creation)
+      description: Unique identifier for a scope (0-9 at board creation, incrementing for user-added scopes)
     - name: scopeName
       type: string
       description: User-assigned name for the scope (empty string by default)
@@ -210,7 +212,7 @@ ontology_schema:
       description: "Current board phase: 'dump', 'group', 'name', 'flag', or 'sequence' — synced via Yjs shared state and reflected in URL query param"
     - name: scopeAccentColors
       type: array
-      description: "Fixed mapping of scope index (0-9) to Catppuccin accent color keys: [blue, red, peach, mauve, teal, pink, yellow, flamingo, sapphire, green]"
+      description: "Cycling mapping of scope index to Catppuccin accent color keys: [blue, red, peach, mauve, teal, pink, yellow, flamingo, sapphire, green] — wraps around for scopes beyond 10"
     - name: hoveredScopeId
       type: string|null
       description: "The scope currently being hovered during sequence phase for arrow isolation (local UI state, not synced)"
@@ -259,7 +261,7 @@ exit_conditions:
     criteria: "npm run build produces a dist/ folder that serves correctly on a static host"
 
 metadata:
-  version: 5.0.0
-  created: "2026-03-10T14:00:00-04:00"
+  version: 5.1.0
+  created: "2026-03-10T21:20:00-04:00"
   ambiguity_score: 0.10
-  source: ouroboros-interview-plugin-fallback
+  source: ouroboros-seed-update

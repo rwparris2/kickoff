@@ -201,6 +201,28 @@ export function useBoard(roomId: Ref<string>) {
     })
   }
 
+  function reorderTasks(scopeId: string | null, orderedIds: string[]) {
+    if (!yTasks || !ydoc) return
+    ydoc.transact(() => {
+      const taskMap = new Map<string, Task>()
+      for (let i = 0; i < yTasks!.length; i++) {
+        const t = yTasks!.get(i)
+        if (orderedIds.includes(t.id)) {
+          taskMap.set(t.id, { ...t, scopeId })
+        }
+      }
+      for (let i = yTasks!.length - 1; i >= 0; i--) {
+        if (taskMap.has(yTasks!.get(i).id)) {
+          yTasks!.delete(i, 1)
+        }
+      }
+      for (const id of orderedIds) {
+        const t = taskMap.get(id)
+        if (t) yTasks!.push([t])
+      }
+    })
+  }
+
   function reorderTask(taskId: string, scopeId: string | null, targetTaskId: string, position: 'before' | 'after') {
     if (!yTasks || !ydoc) return
     if (taskId === targetTaskId) return
@@ -404,6 +426,7 @@ export function useBoard(roomId: Ref<string>) {
     updateTaskText,
     moveTask,
     reorderTask,
+    reorderTasks,
     deleteTask,
     renameScope,
     toggleRisk,
