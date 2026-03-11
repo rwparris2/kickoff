@@ -220,10 +220,12 @@ export function useBoard(roomId: Ref<string>) {
   function addDependency(fromScopeId: string, toScopeId: string) {
     if (!yDeps || !ydoc) return
     if (fromScopeId === toScopeId) return
-    const existing = yDeps.toArray()
-    if (existing.some(d => d.fromScopeId === fromScopeId && d.toScopeId === toScopeId)) return
-    const dep: Dependency = { id: uid(), fromScopeId, toScopeId }
-    yDeps.push([dep])
+    ydoc.transact(() => {
+      const existing = yDeps!.toArray()
+      if (existing.some(d => d.fromScopeId === fromScopeId && d.toScopeId === toScopeId)) return
+      const dep: Dependency = { id: uid(), fromScopeId, toScopeId }
+      yDeps!.push([dep])
+    })
   }
 
   function removeDependency(depId: string) {
@@ -240,7 +242,9 @@ export function useBoard(roomId: Ref<string>) {
 
   function addScope() {
     if (!yScopes || !ydoc) return
-    yScopes.push([{ id: uid(), name: '', risky: false }])
+    ydoc.transact(() => {
+      yScopes!.push([{ id: uid(), name: '', risky: false }])
+    })
   }
 
   function reorderTasks(scopeId: string | null, orderedIds: string[]) {

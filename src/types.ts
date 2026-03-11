@@ -19,6 +19,7 @@ export interface Dependency {
 export interface Board {
   tasks: Task[]
   scopes: Scope[]
+  dependencies: Dependency[]
 }
 
 export type Phase = 'dump' | 'group' | 'name' | 'flag' | 'sequence'
