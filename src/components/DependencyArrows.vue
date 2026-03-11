@@ -39,7 +39,6 @@ interface ScopeRect {
 
 const scopePositions = ref<Map<string, ScopeRect>>(new Map());
 const hoveredArrowId = ref<string | null>(null);
-const animating = ref(false);
 let hoverTimeout: ReturnType<typeof setTimeout> | null = null;
 
 function onArrowEnter(key: string) {
@@ -109,6 +108,10 @@ function setupObserver() {
   if (!container) return;
   resizeObserver = new ResizeObserver(() => recalcPositions());
   resizeObserver.observe(container);
+  // Observe each scope element so arrows update when content changes height
+  container.querySelectorAll<HTMLElement>("[data-scope-id]").forEach((el) => {
+    resizeObserver!.observe(el);
+  });
   recalcPositions();
 }
 
@@ -129,22 +132,11 @@ watch(
 );
 watch(
   () => props.scopes,
-  () => recalcPositions(),
-  { deep: true },
-);
-
-watch(
-  () => props.phase,
-  (newPhase) => {
-    if (newPhase === "sequence") {
-      animating.value = true;
-      const arrowCount = arrows.value.length;
-      const totalTime = arrowCount * 100 + 500;
-      setTimeout(() => {
-        animating.value = false;
-      }, totalTime);
-    }
+  () => {
+    // Re-setup observer to pick up new/removed scope elements
+    nextTick(() => setupObserver());
   },
+  { deep: true },
 );
 
 onMounted(() => {
@@ -292,13 +284,6 @@ function arrowStyle(arrow: ArrowData) {
   };
 }
 
-function animationStyle(index: number) {
-  if (!animating.value) return {};
-  return {
-    animationDelay: `${index * 0.1}s`,
-    animationDuration: "0.5s",
-  };
-}
 </script>
 
 <template>
@@ -318,7 +303,7 @@ function animationStyle(index: number) {
         <polygon points="0 0, 10 3.5, 0 7" :fill="`var(--${key})`" />
       </marker>
     </defs>
-    <g v-for="(arrow, idx) in arrows" :key="arrow.key">
+    <g v-for="arrow in arrows" :key="arrow.key">
       <!-- Invisible hit area -->
       <path
         :d="arrow.path"
@@ -338,8 +323,6 @@ function animationStyle(index: number) {
         :stroke-dasharray="arrowStyle(arrow).strokeDasharray"
         :opacity="arrowStyle(arrow).opacity"
         :marker-end="`url(#arrow-marker-${arrow.accentKey})`"
-        :class="{ 'arrow-draw-in': animating }"
-        :style="animationStyle(idx)"
         class="arrow-path"
       />
       <!-- Delete button at midpoint -->
@@ -381,20 +364,6 @@ function animationStyle(index: number) {
   transition:
     opacity 0.2s,
     stroke-width 0.2s;
-}
-
-.arrow-draw-in {
-  animation-name: drawIn;
-  animation-timing-function: ease-out;
-  animation-fill-mode: forwards;
-  stroke-dasharray: 1000;
-  stroke-dashoffset: 1000;
-}
-
-@keyframes drawIn {
-  to {
-    stroke-dashoffset: 0;
-  }
 }
 
 .arrow-delete-btn {
