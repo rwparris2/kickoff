@@ -21,18 +21,21 @@ Kickoff is a real-time collaborative web tool for Shape Up kick-off exercises. T
 - **ProseMark** (`@prosemark/core`) for markdown editing in task details, with Yjs for collaboration
 - **Vite** for dev/build, **Vitest** with happy-dom for testing
 - **`@` path alias** maps to `src/` (configured in both vite.config.ts and tsconfig.json)
+- **@formkit/drag-and-drop** for scope box reordering (uses `useDragAndDrop` composable with `dragHandle` config)
 
 ## Architecture
 
 ### Data Flow
 
-All board state lives in a **Yjs Doc** with three Y.Arrays: `tasks`, `scopes`, `dependencies`. State syncs P2P via WebRTC and persists to localStorage as binary Yjs state (base64-encoded). Vue reactivity is bridged by observing Y.Array changes and copying to `ref<T[]>()`.
+All board state lives in a **Yjs Doc** with two Y.Arrays: `tasks` and `scopes`. Dependencies are stored as `blockedBy: string[]` on each Scope (not a separate array). State syncs P2P via WebRTC and persists to localStorage as binary Yjs state (base64-encoded). Vue reactivity is bridged by observing Y.Array changes and copying to `ref<T[]>()`.
 
 ### Composables (src/composables/)
 
 - **useBoard(roomId)** — Core state manager. Creates Yjs Doc, WebRTC provider, and exposes all CRUD operations for tasks, scopes, and dependencies. Mutations use `ydoc.transact()` with delete-then-insert pattern (Y.Array items are plain objects, not Y.Maps).
 - **useRoom()** — Extracts room ID from URL pathname (`/abc123`), generates one if missing. Room ID drives useBoard initialization.
 - **useCursors(getProvider)** — Shares mouse position via Yjs awareness protocol. Broadcasts normalized (0-1) coordinates, renders remote cursors.
+- **usePhase(getYDoc)** — Manages the 5-phase workflow (dump → group → name → flag → sequence) stored in Yjs Doc. Each phase adjusts the UI to guide teams through the kick-off process.
+- **useTheme()** — Dark/light theme toggle using Catppuccin palette. Persists preference to localStorage.
 
 ### Components (src/components/)
 
@@ -41,13 +44,20 @@ All board state lives in a **Yjs Doc** with three Y.Arrays: `tasks`, `scopes`, `
 - **TaskItem** — Recursive component supporting nesting, inline editing, collapse/expand, drag-and-drop
 - **DependencyArrows** — SVG overlay rendering directed arrows between scope boxes
 - **CursorOverlay** — Renders remote user cursors from awareness state
+- **PhaseBar** — Top bar showing current phase with contextual hints and auto-sort button (sequence phase)
+- **PhaseStepper** — Phase navigation controls for advancing/reversing through the workflow
+- **ScopeTargets** — Drop targets overlay shown during dump phase for quick task-to-scope assignment
+- **DetailDrawer** — Side drawer for editing task details with ProseMark markdown editor
+- **ThemeToggle** — Dark/light mode toggle button
 
 ### Key Patterns
 
 - Tasks use a flat array with `parentId` for nesting (not nested objects)
-- Scopes are capped at `MAX_SCOPES = 10`, pre-created on board init
+- Scopes are capped at `MAX_SCOPES = 10`, pre-created on board init; additional scopes can be added via `addScope`
+- Scopes track `risky` flag and `blockedBy` array for dependency/sequencing
 - Task deletion cascades to all descendants
-- Drag-and-drop uses native HTML5 drag API with custom reorder logic
+- Task drag-and-drop uses native HTML5 drag API; scope reordering uses `@formkit/drag-and-drop`
+- Auto-sort orders scopes by: blocks-risky → is-risky → dependent-count → original-index
 
 ## Self Evolving
 
