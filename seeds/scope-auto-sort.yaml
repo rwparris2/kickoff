@@ -1,0 +1,48 @@
+goal: >
+  Add a one-click "Auto-sort" button that reorders scopes by optimal execution
+  order based on dependency graph and risk flags. Scopes that block many others
+  and carry risk sort first (tackle unknowns early). Scopes with no blockers
+  sort together (parallelizable). Scopes blocked by many others sort last.
+
+constraints:
+  - Button lives in the phase bar or sequence phase hint area — only visible during sequence phase
+  - Sorting uses a priority score per scope, not a full topological sort (ties broken by score)
+  - Reuses the reorderScopes Yjs mutation (from scope-reorder seed)
+  - Sort is a one-shot action, not a live constraint — user can manually reorder after
+
+acceptance_criteria:
+  - An "Auto-sort" button appears during sequence phase
+  - Clicking it reorders all scopes using a tiered sort (not a single score)
+  - "Tier 1 (highest priority): blocks a risky scope — these unblock critical-path unknowns"
+  - "Tier 2: is risky itself — tackle your own unknowns early"
+  - "Tier 3: number of dependents (scopes this one blocks) — descending, more dependents = earlier"
+  - "Tier 4 (tiebreaker): original index for stable sort"
+  - Scopes that unblock risky work always come before scopes that are merely risky themselves
+  - Scopes with no risk and no dependents naturally fall to the end
+  - Ties within each tier fall through to the next tier
+  - Sort result persists via Yjs — all peers see the new order
+  - Dependency arrows recalculate positions after sort
+  - Scope accent colors update to reflect new index positions
+
+ontology_schema:
+  name: ScopeAutoSort
+  description: Automatic scope ordering by dependency weight and risk priority
+  fields:
+    - name: blocksRiskyScope
+      type: boolean
+      description: "Tier 1: true if any scope in this scope's dependents list is risky"
+    - name: isRisky
+      type: boolean
+      description: "Tier 2: scope.risky flag"
+    - name: dependentCount
+      type: number
+      description: "Tier 3: number of scopes that have this scope in their blockedBy"
+    - name: autoSortScopes
+      type: function
+      description: Sorts scopes by tiers (blocksRisky > isRisky > dependentCount > originalIndex) and calls reorderScopes
+
+metadata:
+  version: 1.0.0
+  created: "2026-03-11T13:15:00-04:00"
+  ambiguity_score: 0.15
+  source: direct-request

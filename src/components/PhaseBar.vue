@@ -8,6 +8,10 @@ const props = defineProps<{
   dumpTaskCount: number
 }>()
 
+const emit = defineEmits<{
+  autoSort: []
+}>()
+
 const meta = computed(() => PHASE_META[props.currentPhase])
 
 const hint = computed(() => {
@@ -44,6 +48,12 @@ const hintClass = computed(() => {
       <span class="phase-separator"> &mdash; </span>
       <span class="phase-description">{{ meta.description }}</span>
     </div>
+    <button
+      v-if="currentPhase === 'sequence'"
+      class="auto-sort-btn"
+      @click="emit('autoSort')"
+      title="Auto-sort scopes by risk and dependency priority"
+    >Auto-sort</button>
     <div v-if="hint" :class="['phase-hint', hintClass]">
       {{ hint }}
     </div>
@@ -95,5 +105,22 @@ const hintClass = computed(() => {
 
 .hint-sequence {
   color: var(--text-muted);
+}
+
+.auto-sort-btn {
+  margin-left: auto;
+  font-size: 12px;
+  padding: 3px 10px;
+  border: 1px solid var(--border-input);
+  border-radius: 4px;
+  background: var(--bg-primary);
+  color: var(--text-primary);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.auto-sort-btn:hover {
+  background: var(--bg-hover);
+  border-color: var(--accent);
+  color: var(--accent);
 }
 </style>

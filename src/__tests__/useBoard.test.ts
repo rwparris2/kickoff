@@ -259,6 +259,66 @@ describe('useBoard', () => {
     expect(board.scopes.value[10].blockedBy).toEqual([])
   })
 
+  it('reorders scopes', async () => {
+    const roomId = ref('reorder-scope-room')
+    const board = useBoard(roomId)
+    await nextTick(); await nextTick()
+    const ids = board.scopes.value.map(s => s.id)
+    // Reverse the order
+    const reversed = [...ids].reverse()
+    board.reorderScopes(reversed)
+    await nextTick()
+    expect(board.scopes.value.map(s => s.id)).toEqual(reversed)
+  })
+
+  it('reorder preserves scope data', async () => {
+    const roomId = ref('reorder-data-room')
+    const board = useBoard(roomId)
+    await nextTick(); await nextTick()
+    const s0 = board.scopes.value[0].id
+    board.renameScope(s0, 'First')
+    board.toggleRisk(s0)
+    await nextTick()
+    // Move first scope to last
+    const ids = board.scopes.value.map(s => s.id)
+    const reordered = [...ids.slice(1), ids[0]]
+    board.reorderScopes(reordered)
+    await nextTick()
+    const moved = board.scopes.value[board.scopes.value.length - 1]
+    expect(moved.id).toBe(s0)
+    expect(moved.name).toBe('First')
+    expect(moved.risky).toBe(true)
+  })
+
+  it('auto-sorts scopes by risk and dependency priority', async () => {
+    const roomId = ref('autosort-room')
+    const board = useBoard(roomId)
+    await nextTick(); await nextTick()
+    // Setup: s0 blocks s1 (risky), s2 is risky, s3 blocks s4 and s5
+    const s0 = board.scopes.value[0].id
+    const s1 = board.scopes.value[1].id
+    const s2 = board.scopes.value[2].id
+    const s3 = board.scopes.value[3].id
+    const s4 = board.scopes.value[4].id
+    const s5 = board.scopes.value[5].id
+    board.toggleRisk(s1) // s1 is risky
+    board.toggleRisk(s2) // s2 is risky
+    board.addBlocker(s1, s0) // s1 blocked by s0 → s0 blocks a risky scope
+    board.addBlocker(s4, s3) // s4 blocked by s3
+    board.addBlocker(s5, s3) // s5 blocked by s3 → s3 has 2 dependents
+    await nextTick()
+    board.autoSortScopes()
+    await nextTick()
+    const sorted = board.scopes.value.map(s => s.id)
+    // s0 should be first (blocks risky s1)
+    expect(sorted[0]).toBe(s0)
+    // s1 and s2 are risky — should come next (order between them by dependents then index)
+    expect(sorted.indexOf(s1)).toBeLessThan(sorted.indexOf(s3))
+    expect(sorted.indexOf(s2)).toBeLessThan(sorted.indexOf(s3))
+    // s3 has 2 dependents but no risk — should come after risky scopes
+    expect(sorted.indexOf(s3)).toBeLessThan(sorted.indexOf(s4))
+  })
+
   it('exposes getYDoc function', async () => {
     const roomId = ref('ydoc-room')
     const board = useBoard(roomId)

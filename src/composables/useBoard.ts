@@ -249,6 +249,75 @@ export function useBoard(roomId: Ref<string>) {
     })
   }
 
+  function reorderScopes(orderedIds: string[]) {
+    if (!yScopes || !ydoc) return
+    ydoc.transact(() => {
+      // Collect all scopes by ID
+      const scopeMap = new Map<string, Scope>()
+      for (let i = 0; i < yScopes!.length; i++) {
+        const s = yScopes!.get(i)
+        scopeMap.set(s.id, { ...s })
+      }
+      // Delete all and re-insert in new order
+      yScopes!.delete(0, yScopes!.length)
+      for (const id of orderedIds) {
+        const s = scopeMap.get(id)
+        if (s) yScopes!.push([s])
+        scopeMap.delete(id)
+      }
+      // Append any scopes not in orderedIds (shouldn't happen, but safe)
+      for (const s of scopeMap.values()) {
+        yScopes!.push([s])
+      }
+    })
+  }
+
+  function autoSortScopes() {
+    if (!yScopes || !ydoc) return
+    const allScopes: Scope[] = []
+    for (let i = 0; i < yScopes.length; i++) {
+      allScopes.push({ ...yScopes.get(i) })
+    }
+
+    // Build dependents map: scopeId → number of scopes it blocks
+    const dependentCount = new Map<string, number>()
+    // Build "blocks a risky scope" set
+    const blocksRisky = new Set<string>()
+    const riskyIds = new Set(allScopes.filter(s => s.risky).map(s => s.id))
+
+    for (const s of allScopes) {
+      for (const blockerId of (s.blockedBy || [])) {
+        dependentCount.set(blockerId, (dependentCount.get(blockerId) || 0) + 1)
+        if (riskyIds.has(s.id)) {
+          blocksRisky.add(blockerId)
+        }
+      }
+    }
+
+    // Original index for stable tiebreaker
+    const originalIndex = new Map<string, number>()
+    allScopes.forEach((s, i) => originalIndex.set(s.id, i))
+
+    // Tiered sort: blocksRisky > isRisky > dependentCount > originalIndex
+    allScopes.sort((a, b) => {
+      const aBlocksRisky = blocksRisky.has(a.id) ? 1 : 0
+      const bBlocksRisky = blocksRisky.has(b.id) ? 1 : 0
+      if (aBlocksRisky !== bBlocksRisky) return bBlocksRisky - aBlocksRisky
+
+      const aRisky = a.risky ? 1 : 0
+      const bRisky = b.risky ? 1 : 0
+      if (aRisky !== bRisky) return bRisky - aRisky
+
+      const aDeps = dependentCount.get(a.id) || 0
+      const bDeps = dependentCount.get(b.id) || 0
+      if (aDeps !== bDeps) return bDeps - aDeps
+
+      return (originalIndex.get(a.id) || 0) - (originalIndex.get(b.id) || 0)
+    })
+
+    reorderScopes(allScopes.map(s => s.id))
+  }
+
   function reorderTasks(scopeId: string | null, orderedIds: string[]) {
     if (!yTasks || !ydoc) return
     ydoc.transact(() => {
@@ -502,6 +571,8 @@ export function useBoard(roomId: Ref<string>) {
     addBlocker,
     removeBlocker,
     addScope,
+    reorderScopes,
+    autoSortScopes,
     seedDemo,
   }
 }

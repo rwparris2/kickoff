@@ -5,6 +5,9 @@ import { useBoard } from '@/composables/useBoard'
 import { useCursors } from '@/composables/useCursors'
 import { useTheme } from '@/composables/useTheme'
 import { usePhase } from '@/composables/usePhase'
+import { useDragAndDrop } from '@formkit/drag-and-drop/vue'
+import { animations, insert } from '@formkit/drag-and-drop'
+import type { Scope } from '@/types'
 import DumpColumn from '@/components/DumpColumn.vue'
 import ScopeBox from '@/components/ScopeBox.vue'
 import ScopeTargets from '@/components/ScopeTargets.vue'
@@ -32,11 +35,43 @@ const {
   addBlocker,
   removeBlocker,
   addScope,
+  reorderScopes,
+  autoSortScopes,
   seedDemo,
 } = useBoard(roomId)
 
 const { remoteCursors } = useCursors(getProvider)
 useTheme()
+
+const [scopesGridRef, scopeList] = useDragAndDrop<Scope>(scopes.value, {
+  plugins: [
+    animations(),
+    insert({
+      insertPoint: () => {
+        const el = document.createElement('div')
+        el.style.height = '2px'
+        el.style.background = 'var(--accent)'
+        el.style.borderRadius = '1px'
+        el.style.margin = '2px 0'
+        el.style.gridColumn = '1 / -1'
+        return el
+      },
+    }),
+  ],
+  dragHandle: '.scope-drag-handle',
+  onSort() {
+    reorderScopes(scopeList.value.map(s => s.id))
+  },
+})
+
+// Sync scopes from Yjs → FormKit drag list
+watch(scopes, (newScopes) => {
+  const currentIds = scopeList.value.map(s => s.id).join(',')
+  const newIds = newScopes.map(s => s.id).join(',')
+  if (currentIds !== newIds) {
+    scopeList.value = [...newScopes]
+  }
+}, { deep: true })
 
 const { phase, setPhase, init: initPhase } = usePhase(getYDoc)
 watch(() => getYDoc(), (doc) => {
@@ -127,7 +162,7 @@ onUnmounted(() => document.removeEventListener('keydown', onArrowKeydown))
         <ThemeToggle />
       </div>
     </header>
-    <PhaseBar :current-phase="phase" :dump-task-count="dumpTasks.length" />
+    <PhaseBar :current-phase="phase" :dump-task-count="dumpTasks.length" @auto-sort="autoSortScopes" />
     <div class="board" :data-phase="phase" :class="{ 'drawer-open': selectedTask }">
       <DumpColumn
         :tasks="dumpTasks"
@@ -139,9 +174,9 @@ onUnmounted(() => document.removeEventListener('keydown', onArrowKeydown))
       />
       <div class="scopes-area" ref="scopesAreaRef">
         <ScopeTargets v-if="phase === 'dump'" />
-        <div class="scopes-grid">
+        <div class="scopes-grid" ref="scopesGridRef">
           <ScopeBox
-            v-for="(scope, idx) in scopes"
+            v-for="(scope, idx) in scopeList"
             :key="scope.id"
             :scope="scope"
             :tasks="scopeTasks(scope.id)"
@@ -161,8 +196,8 @@ onUnmounted(() => document.removeEventListener('keydown', onArrowKeydown))
             @mouseenter="hoveredScopeId = scope.id"
             @mouseleave="hoveredScopeId = null"
           />
-          <button class="add-scope-btn" @click="addScope">+ Add scope</button>
         </div>
+        <button class="add-scope-btn" @click="addScope">+ Add scope</button>
         <DependencyArrows
           :scopes="scopes"
           :hovered-scope-id="hoveredScopeId"
@@ -396,7 +431,8 @@ body {
 
 /* Add scope button */
 .add-scope-btn {
-  min-height: 120px;
+  min-height: 48px;
+  margin-top: 12px;
   border: 2px dashed var(--border);
   border-radius: 6px;
   background: none;
@@ -404,6 +440,7 @@ body {
   font-size: 14px;
   cursor: pointer;
   transition: border-color 0.15s, color 0.15s;
+  width: 100%;
 }
 .add-scope-btn:hover {
   border-color: var(--accent);

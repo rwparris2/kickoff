@@ -1,0 +1,41 @@
+goal: >
+  Add drag-and-drop reordering of scope boxes in the scopes grid.
+  Users should be able to grab a scope box and drag it to a new position
+  in the grid, reordering it among sibling scopes. The new order must
+  persist via Yjs so all collaborators see the same scope order in real-time.
+
+constraints:
+  - Use @formkit/drag-and-drop (already installed) for consistency with task drag-and-drop
+  - Mutations to scope order use Yjs Y.Array delete-then-insert inside ydoc.transact()
+  - Scope accent colors are index-based — reordering changes a scope's color (this is expected)
+  - Dependency arrows (blockedBy) reference scope IDs, not indices — reordering must not break arrows
+  - The "+ Add scope" button stays at the end of the grid, outside the drag list
+  - Drag handle should be the scope number element to avoid conflicts with name editing and action buttons
+
+acceptance_criteria:
+  - Users can drag scope boxes to reorder them within the scopes grid
+  - Dragging uses the scope number as the grab handle
+  - Scope order updates in real-time for all connected Yjs peers
+  - Dependency arrows remain correct after reordering (blockedBy uses IDs, not indices)
+  - Scope accent colors update to reflect new index positions after reorder
+  - The "+ Add scope" button remains fixed at the end of the grid
+  - Arrow positions recalculate after scope reorder
+  - Insert indicator (2px blue line) shows drop position during drag
+  - Scope number labels update to reflect new positions after reorder
+
+ontology_schema:
+  name: ScopeReorder
+  description: Scope drag-and-drop reordering within the board grid
+  fields:
+    - name: reorderScopes
+      type: function
+      description: "Accepts ordered scope ID array, replaces Y.Array contents inside transact()"
+    - name: scopesDragList
+      type: ref<Scope[]>
+      description: "FormKit drag-and-drop reactive list bound to scopes grid"
+
+metadata:
+  version: 1.0.0
+  created: "2026-03-11T13:10:00-04:00"
+  ambiguity_score: 0.12
+  source: direct-request

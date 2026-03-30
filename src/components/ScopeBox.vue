@@ -118,7 +118,7 @@ const displayName = computed(() => props.scope.name || '')
     @click="drawingArrowFrom && drawingArrowFrom !== scope.id ? emit('completeArrow', scope.id) : undefined"
   >
     <div class="scope-header">
-      <span class="scope-number">{{ scopeIndex + 1 }}</span>
+      <span class="scope-number scope-drag-handle">{{ scopeIndex + 1 }}</span>
       <span
         class="scope-name"
         :class="{ 'scope-name-prompt': !scope.name }"
@@ -307,6 +307,12 @@ const displayName = computed(() => props.scope.name || '')
   width: 16px;
   text-align: center;
   flex-shrink: 0;
+}
+.scope-drag-handle {
+  cursor: grab;
+}
+.scope-drag-handle:active {
+  cursor: grabbing;
 }
 .scope-color-dot {
   width: 8px;
