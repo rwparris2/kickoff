@@ -1,5 +1,5 @@
 import { ref, onMounted, onUnmounted } from 'vue'
-import type { WebrtcProvider } from 'y-webrtc'
+import type YPartyKitProvider from 'y-partykit/provider'
 
 export interface RemoteCursor {
   clientId: number
@@ -22,7 +22,7 @@ function pickName(clientId: number): string {
   return `User ${clientId % 1000}`
 }
 
-export function useCursors(getProvider: () => WebrtcProvider | null) {
+export function useCursors(getProvider: () => YPartyKitProvider | null) {
   const remoteCursors = ref<RemoteCursor[]>([])
   let animFrame = 0
 

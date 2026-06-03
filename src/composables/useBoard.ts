@@ -1,9 +1,17 @@
 import { ref, watch, onUnmounted, type Ref } from 'vue'
 import * as Y from 'yjs'
-import { WebrtcProvider } from 'y-webrtc'
+import YPartyKitProvider from 'y-partykit/provider'
 import type { Task, Scope } from '@/types'
 
 const MAX_SCOPES = 10
+
+// PartyKit host (deployed to Cloudflare). Falls back to the local
+// `partykit dev` server when the env var is unset (local development).
+const PARTYKIT_HOST = import.meta.env.VITE_PARTYKIT_HOST ?? 'localhost:1999'
+
+// If we can't reach the sync server, seed a brand-new board offline after
+// this delay so a first-time user isn't left staring at an empty page.
+const OFFLINE_SEED_DELAY_MS = 4000
 
 function uid(): string {
   return Math.random().toString(36).substring(2, 10)
@@ -32,9 +40,10 @@ export function useBoard(roomId: Ref<string>) {
   const peerCount = ref(0)
 
   let ydoc: Y.Doc | null = null
-  let provider: WebrtcProvider | null = null
+  let provider: YPartyKitProvider | null = null
   let yTasks: Y.Array<any> | null = null
   let yScopes: Y.Array<any> | null = null
+  let offlineSeedTimer: ReturnType<typeof setTimeout> | null = null
 
   const STORAGE_KEY = () => `kickoff-${roomId.value}`
 
@@ -70,18 +79,16 @@ export function useBoard(roomId: Ref<string>) {
     yScopes.observe(syncFromYjs)
     syncFromYjs()
 
-    // Ensure exactly 10 scope dropzones exist
-    if (yScopes.length === 0) {
-      ydoc.transact(() => {
-        for (let i = 0; i < MAX_SCOPES; i++) {
-          yScopes!.push([{ id: uid(), name: '', risky: false, blockedBy: [] }])
-        }
-      })
-    }
+    provider = new YPartyKitProvider(PARTYKIT_HOST, `kickoff-${roomId.value}`, ydoc)
 
-    provider = new WebrtcProvider(`kickoff-${roomId.value}`, ydoc, {
-      signaling: ['wss://signaling.yjs.dev'],
-    })
+    // Seed the 10 scope dropzones only once we know the authoritative state.
+    // Seeding before the initial sync would let a second peer create its own
+    // 10 scopes and then merge the server's 10, doubling them to 20.
+    provider.on('synced', () => seedScopesIfEmpty())
+
+    // Offline fallback: if the server is unreachable, a brand-new board would
+    // never sync, so seed it locally after a short delay.
+    offlineSeedTimer = setTimeout(() => seedScopesIfEmpty(), OFFLINE_SEED_DELAY_MS)
 
     provider.awareness.on('change', () => {
       peerCount.value = provider!.awareness.getStates().size
@@ -89,7 +96,24 @@ export function useBoard(roomId: Ref<string>) {
     peerCount.value = provider.awareness.getStates().size
   }
 
+  function seedScopesIfEmpty() {
+    if (offlineSeedTimer) {
+      clearTimeout(offlineSeedTimer)
+      offlineSeedTimer = null
+    }
+    if (!yScopes || !ydoc || yScopes.length > 0) return
+    ydoc.transact(() => {
+      for (let i = 0; i < MAX_SCOPES; i++) {
+        yScopes!.push([{ id: uid(), name: '', risky: false, blockedBy: [] }])
+      }
+    })
+  }
+
   function cleanup() {
+    if (offlineSeedTimer) {
+      clearTimeout(offlineSeedTimer)
+      offlineSeedTimer = null
+    }
     provider?.destroy()
     ydoc?.destroy()
     provider = null

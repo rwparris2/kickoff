@@ -4,20 +4,22 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project
 
-Kickoff is a real-time collaborative web tool for Shape Up kick-off exercises. Teams use it to break down shaped work into scopes by dumping tasks, grouping them into scope boxes, flagging risks, and drawing dependency arrows — all with live P2P collaboration via Yjs/WebRTC. No backend server required; deploys as a static site.
+Kickoff is a real-time collaborative web tool for Shape Up kick-off exercises. Teams use it to break down shaped work into scopes by dumping tasks, grouping them into scope boxes, flagging risks, and drawing dependency arrows — all with live collaboration via Yjs synced through a PartyKit server (Cloudflare). The Vue app deploys as a static site (Netlify); the realtime sync server deploys separately to Cloudflare via PartyKit.
 
 ## Commands
 
 - `npm run dev` — Start Vite dev server (SPA history fallback enabled)
+- `npm run party:dev` — Start the local PartyKit sync server on `localhost:1999` (run alongside `npm run dev`)
 - `npm run build` — Type-check with vue-tsc then build with Vite
 - `npm run lint` — ESLint on `src/`
 - `npm run test` — Run all tests with Vitest
+- `npm run party:deploy` — Deploy the PartyKit sync server to Cloudflare (needs `CLOUDFLARE_ACCOUNT_ID` + `CLOUDFLARE_API_TOKEN`)
 - `npx vitest run src/__tests__/useBoard.test.ts` — Run a single test file
 
 ## Tech Stack
 
 - **Vue 3** with Composition API + `<script setup>` + TypeScript (strict mode)
-- **Yjs** CRDT with **y-webrtc** for P2P real-time sync (signaling via `wss://signaling.yjs.dev`)
+- **Yjs** CRDT synced via **y-partykit** over WebSocket. Sync server lives in `party/server.ts`, configured by `partykit.json`, and runs on Cloudflare. Client host comes from the `VITE_PARTYKIT_HOST` env var (defaults to `localhost:1999` for local dev). Netlify can't host WebSockets, which is why sync is a separate Cloudflare/PartyKit deploy.
 - **ProseMark** (`@prosemark/core`) for markdown editing in task details, with Yjs for collaboration
 - **Vite** for dev/build, **Vitest** with happy-dom for testing
 - **`@` path alias** maps to `src/` (configured in both vite.config.ts and tsconfig.json)
@@ -27,11 +29,11 @@ Kickoff is a real-time collaborative web tool for Shape Up kick-off exercises. T
 
 ### Data Flow
 
-All board state lives in a **Yjs Doc** with two Y.Arrays: `tasks` and `scopes`. Dependencies are stored as `blockedBy: string[]` on each Scope (not a separate array). State syncs P2P via WebRTC and persists to localStorage as binary Yjs state (base64-encoded). Vue reactivity is bridged by observing Y.Array changes and copying to `ref<T[]>()`.
+All board state lives in a **Yjs Doc** with two Y.Arrays: `tasks` and `scopes`. Dependencies are stored as `blockedBy: string[]` on each Scope (not a separate array). State syncs through the PartyKit server (`y-partykit/provider`) and persists both to localStorage as binary Yjs state (base64-encoded) and server-side via PartyKit's `persist: { mode: 'snapshot' }`. Vue reactivity is bridged by observing Y.Array changes and copying to `ref<T[]>()`. The 10 scope dropzones are seeded **after** the provider's `synced` event (not synchronously on init) — seeding before sync would let a second peer create its own 10 scopes and merge to 20; an offline-fallback timer seeds a brand-new board if the server is unreachable.
 
 ### Composables (src/composables/)
 
-- **useBoard(roomId)** — Core state manager. Creates Yjs Doc, WebRTC provider, and exposes all CRUD operations for tasks, scopes, and dependencies. Mutations use `ydoc.transact()` with delete-then-insert pattern (Y.Array items are plain objects, not Y.Maps).
+- **useBoard(roomId)** — Core state manager. Creates Yjs Doc, the PartyKit provider, and exposes all CRUD operations for tasks, scopes, and dependencies. Mutations use `ydoc.transact()` with delete-then-insert pattern (Y.Array items are plain objects, not Y.Maps).
 - **useRoom()** — Extracts room ID from URL pathname (`/abc123`), generates one if missing. Room ID drives useBoard initialization.
 - **useCursors(getProvider)** — Shares mouse position via Yjs awareness protocol. Broadcasts normalized (0-1) coordinates, renders remote cursors.
 - **usePhase(getYDoc)** — Manages the 5-phase workflow (dump → group → name → flag → sequence) stored in Yjs Doc. Each phase adjusts the UI to guide teams through the kick-off process.

@@ -1,17 +1,21 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { ref, nextTick } from 'vue'
 
-vi.mock('y-webrtc', () => {
-  class MockWebrtcProvider {
+vi.mock('y-partykit/provider', () => {
+  class MockYPartyKitProvider {
     awareness = {
       getStates: () => new Map([[1, {}]]),
       on: vi.fn(),
     }
-    connected = true
+    synced = true
     destroy = vi.fn()
     constructor() {}
+    // Fire the initial-sync handler immediately so scope seeding runs.
+    on(event: string, cb: (...args: any[]) => void) {
+      if (event === 'synced') cb(true)
+    }
   }
-  return { WebrtcProvider: MockWebrtcProvider }
+  return { default: MockYPartyKitProvider }
 })
 
 const storage: Record<string, string> = {}
