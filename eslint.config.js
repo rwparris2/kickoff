@@ -13,6 +13,8 @@ export default [
         document: 'readonly',
         navigator: 'readonly',
         localStorage: 'readonly',
+        Blob: 'readonly',
+        URL: 'readonly',
         setTimeout: 'readonly',
         HTMLElement: 'readonly',
         HTMLInputElement: 'readonly',

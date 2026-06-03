@@ -60,6 +60,7 @@ All board state lives in a **Yjs Doc** with two Y.Arrays: `tasks` and `scopes`. 
 - Task deletion cascades to all descendants
 - Task drag-and-drop uses native HTML5 drag API; scope reordering uses `@formkit/drag-and-drop`
 - Auto-sort orders scopes by: blocks-risky → is-risky → dependent-count → original-index
+- Markdown export (`src/lib/exportMarkdown.ts`) is a pure function — App.vue injects a `getDetail` callback that reads each task's rich detail from `ydoc.getText('task-detail-<id>')`. Topbar has Export (download `.md`) and Copy MD (clipboard) buttons. Empty starter scopes (no name, no tasks) are omitted; dump tasks become an `## Unsorted` section.
 
 ## Self Evolving
 

@@ -7,6 +7,7 @@ import { useTheme } from '@/composables/useTheme'
 import { usePhase } from '@/composables/usePhase'
 import { useDragAndDrop } from '@formkit/drag-and-drop/vue'
 import { animations, insert } from '@formkit/drag-and-drop'
+import { exportToMarkdown } from '@/lib/exportMarkdown'
 import type { Scope } from '@/types'
 import DumpColumn from '@/components/DumpColumn.vue'
 import ScopeBox from '@/components/ScopeBox.vue'
@@ -119,6 +120,31 @@ function copyShareUrl() {
   setTimeout(() => { copied.value = false }, 2000)
 }
 
+// --- Markdown export ---
+const exported = ref(false)
+
+function buildMarkdown(): string {
+  const getDetail = (taskId: string) =>
+    getYDoc()?.getText(`task-detail-${taskId}`).toString() ?? ''
+  return exportToMarkdown(tasks.value, scopes.value, getDetail)
+}
+
+function downloadMarkdown() {
+  const blob = new Blob([buildMarkdown()], { type: 'text/markdown' })
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = `kickoff-${roomId.value || 'board'}.md`
+  a.click()
+  URL.revokeObjectURL(url)
+}
+
+function copyMarkdown() {
+  navigator.clipboard.writeText(buildMarkdown())
+  exported.value = true
+  setTimeout(() => { exported.value = false }, 2000)
+}
+
 // --- Arrow drawing mode ---
 const drawingArrowFrom = ref<string | null>(null)
 const hoveredScopeId = ref<string | null>(null)
@@ -155,6 +181,12 @@ onUnmounted(() => document.removeEventListener('keydown', onArrowKeydown))
         </span>
         <button class="share-btn" @click="seedDemo" title="Load demo data (motorcycle build)">
           Demo
+        </button>
+        <button class="share-btn" @click="downloadMarkdown" title="Download board as a Markdown file">
+          Export ⬇
+        </button>
+        <button class="share-btn" @click="copyMarkdown" title="Copy board as Markdown to clipboard">
+          {{ exported ? 'Copied!' : 'Copy MD' }}
         </button>
         <button class="share-btn" @click="copyShareUrl">
           {{ copied ? 'Copied!' : 'Share' }}
